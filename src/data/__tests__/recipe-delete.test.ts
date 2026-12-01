@@ -297,4 +297,41 @@ describe('Undo: restore(receipt)', () => {
     spy.mockRestore()
     expect(await repos.recipes.get(gone.id)).toBeNull()
   })
+
+  it('does not bring back a row it did not remove (a slot refilled and cleared since)', async () => {
+    const { repos, db, gone, kept, plan, planEntry } = await planned()
+    const receipt = (await repos.recipes.remove(gone.id))!
+    await repos.plans.setEntry(plan.id, { day: DAY(0), recipeId: kept.id, servings: 3 }) // same slot, same id, revives the row
+    await repos.plans.clearEntry(plan.id, DAY(0))
+    await repos.recipes.restore(receipt)
+    const row = await db.get<{ deleted: number }>('SELECT deleted FROM meal_plan_entry WHERE id=?', [planEntry.id])
+    expect(row?.deleted).toBe(1)
+  })
+
+  it('puts a cooked entry nothing could name back too (no title, recipe title blank)', async () => {
+    const { repos, db, gone, cookedEntry, clock } = await planned()
+    await db.run("UPDATE recipe SET title='  ' WHERE id=?", [gone.id])
+    await db.run('UPDATE meal_plan_entry SET title=NULL WHERE id=?', [cookedEntry.id])
+    clock.set(clock.get() + 10)
+    const receipt = (await repos.recipes.remove(gone.id))!
+    expect(receipt.entryIds).toContain(cookedEntry.id)
+    expect(receipt.detachedEntryIds).not.toContain(cookedEntry.id)
+    await repos.recipes.restore(receipt)
+    const row = await db.get<{ deleted: number; recipe_id: string }>('SELECT deleted, recipe_id FROM meal_plan_entry WHERE id=?', [cookedEntry.id])
+    expect(row).toMatchObject({ deleted: 0, recipe_id: gone.id })
+  })
+
+  it('ignores a stale receipt once the recipe was deleted again', async () => {
+    const { repos, gone, clock } = await planned()
+    const first = (await repos.recipes.remove(gone.id))!
+    clock.set(clock.get() + 1000)
+    expect(await repos.recipes.restore(first)).toBe(true)
+    clock.set(clock.get() + 1000)
+    const second = (await repos.recipes.remove(gone.id))!
+    clock.set(clock.get() + 1000)
+    expect(await repos.recipes.restore(first)).toBe(false)
+    expect(await repos.recipes.get(gone.id)).toBeNull()
+    expect(await repos.recipes.restore(second)).toBe(true)
+    expect(await repos.recipes.get(gone.id)).not.toBeNull()
+  })
 })

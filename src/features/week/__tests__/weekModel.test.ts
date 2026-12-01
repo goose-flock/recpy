@@ -8,7 +8,7 @@ import { setup } from '../../../data/__tests__/helpers'
 import type { MealPlan, PlanEntry } from '../../../data/types'
 import { shoppingForWeek } from '../../../plan/service'
 import { lineCount, listToText } from '../shareText'
-import { daysBefore, isEatingOut, shareTitle, shopSlabText, weekHeader, weekModel } from '../weekModel'
+import { daysBefore, isEatingOut, noRecipesView, shareTitle, shopSlabText, weekHeader, weekModel } from '../weekModel'
 import { shoppingForDays } from '../weekData'
 
 const WEEK = '2026-11-16' // Monday
@@ -175,5 +175,25 @@ describe('listToText and week-share.txt', () => {
     const both = await shoppingForDays(repos, WEEK, ['2026-11-21', '2026-11-22'], TODAY)
     expect(lineCount(both)).toBe(2)
     expect((await shoppingForDays(repos, WEEK, [], TODAY)).items).toEqual([])
+  })
+})
+
+describe('noRecipesView: a week with no recipes', () => {
+  const rowsOf = (entries: PlanEntry[]) => weekModel({ weekStart: WEEK, today: TODAY, plan: plan(entries), titles: TITLES, cookedMinutes: {} }).rows
+
+  it('shows only the hint when nothing is planned', () => {
+    expect(noRecipesView(0, rowsOf([]))).toEqual({ hint: true, rows: false })
+  })
+
+  it('still shows the rows when a leftover cooked entry is there, so it can be opened and cleared', () => {
+    const cooked = entry('2026-11-18', { recipeId: null, title: 'Fluffy Pancakes', status: 'cooked', locked: false })
+    const rows = rowsOf([cooked])
+    expect(rows.some((r) => r.kind === 'entry' && r.entryId === cooked.id && r.title === 'Fluffy Pancakes')).toBe(true)
+    expect(noRecipesView(0, rows)).toEqual({ hint: true, rows: true })
+  })
+
+  it('shows the rows and no hint once there are recipes, or while the count is still loading', () => {
+    expect(noRecipesView(3, rowsOf([]))).toEqual({ hint: false, rows: true })
+    expect(noRecipesView(null, rowsOf([]))).toEqual({ hint: false, rows: true })
   })
 })

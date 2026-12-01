@@ -22,7 +22,7 @@ import { ListRow, QuietLink, useGoBack } from '../recipes/parts'
 import { DayStrip } from './DayStrip'
 import { listToText, lineCount } from './shareText'
 import { cookedMinutesFor, shoppingForDays, suggestionsFor, type Suggestion } from './weekData'
-import { daysBefore, nextWeek, shareTitle, shopSlabText, weekModel, weekdayName, type WeekRow } from './weekModel'
+import { daysBefore, nextWeek, noRecipesView, shareTitle, shopSlabText, weekModel, weekdayName, type WeekRow } from './weekModel'
 
 type Pick = { recipeId: string; title: string; reason?: string | null }
 type SheetState = { kind: 'add'; day: string } | { kind: 'entry'; row: WeekRow } | { kind: 'swap'; row: WeekRow } | { kind: 'move'; row: WeekRow } | null
@@ -66,6 +66,7 @@ export function WeekScreen() {
   const [pantriSend, setPantriSend] = useState<PantriSend | null>(null)
 
   const model = weekModel({ weekStart, today, plan, titles, cookedMinutes: minutes })
+  const view = noRecipesView(recipeCount, model.rows)
 
   const load = useCallback(async () => {
     const p = await repos.plans.getWeek(weekStart)
@@ -216,11 +217,10 @@ export function WeekScreen() {
         <DayStrip days={model.strip} />
 
         <View style={{ marginTop: 16 }}>
-          {recipeCount === 0 ? (
-            <Body tone="ink2" style={{ marginTop: 16 }}>Add a few recipes first; the week is planned from your own recipes.</Body>
-          ) : (
-            model.rows.map((row) => <Row key={row.key} row={row} onPress={() => setSheet(row.kind === 'empty' ? { kind: 'add', day: row.day } : { kind: 'entry', row })} />)
-          )}
+          {view.hint ? (
+            <Body tone="ink2" style={{ marginTop: 16, marginBottom: view.rows ? 8 : 0 }}>Add a few recipes first; the week is planned from your own recipes.</Body>
+          ) : null}
+          {view.rows ? model.rows.map((row) => <Row key={row.key} row={row} onPress={() => setSheet(row.kind === 'empty' ? { kind: 'add', day: row.day } : { kind: 'entry', row })} />) : null}
         </View>
 
         {warnings.map((w) => (

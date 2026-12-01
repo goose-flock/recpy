@@ -55,7 +55,7 @@ export interface RemoveReceipt {
   at: number
   /** Live child row ids by table (ingredients, steps, tags, notes). */
   children: Record<string, string[]>
-  /** Planned and skipped entries that were removed. */
+  /** Entries that were removed: planned and skipped ones, and cooked ones nothing could name. */
   entryIds: string[]
   /** Cooked entries that lost their recipe id and stayed as history. */
   detachedEntryIds: string[]
@@ -324,7 +324,10 @@ export function createRecipeRepo(db: Db, opts?: RepoOptions) {
         const children: Record<string, string[]> = {}
         for (const t of CHILD_TABLES) children[t] = (await db.all(`SELECT id FROM ${t} WHERE recipe_id=? AND deleted=0`, [id])).map((r) => r.id as string)
         const entryRows = await db.all('SELECT id, status, title FROM meal_plan_entry WHERE recipe_id=? AND deleted=0', [id])
-        const cooked = entryRows.filter((e) => e.status === 'cooked')
+        // settleOrphans keeps a cooked entry as history only when it can name it: its own title, or the recipe's.
+        // Any other cooked entry is deleted with the planned ones, so the receipt files it under entryIds.
+        const keeps = (e: Row) => e.status === 'cooked' && (String(e.title ?? '').trim() !== '' || cur.title.trim() !== '')
+        const cooked = entryRows.filter(keeps)
         const sessions = (await db.all("SELECT id, phase FROM cook_session WHERE recipe_id=? AND deleted=0 AND phase IN ('prep','cooking')", [id])).map((r) => ({ id: r.id as string, phase: r.phase as string }))
         const timers = sessions.length === 0 ? [] : (await db.all(
           `SELECT id, status, ends_at FROM cook_timer WHERE deleted=0 AND status IN ('running','paused') AND session_id IN (${placeholders(sessions.length)})`,
@@ -335,7 +338,7 @@ export function createRecipeRepo(db: Db, opts?: RepoOptions) {
         await settleOrphans(c, id)
         receipt = {
           id, at, children,
-          entryIds: entryRows.filter((e) => e.status !== 'cooked').map((e) => e.id as string),
+          entryIds: entryRows.filter((e) => !keeps(e)).map((e) => e.id as string),
           detachedEntryIds: cooked.map((e) => e.id as string),
           untitledEntryIds: cooked.filter((e) => !String(e.title ?? '').trim()).map((e) => e.id as string),
           sessions, timers,
@@ -354,13 +357,16 @@ export function createRecipeRepo(db: Db, opts?: RepoOptions) {
       let ok = false
       await ctx.db.transaction(async () => {
         const at = ctx.now()
-        const live = async (table: string, ids: string[], extra = ''): Promise<number> =>
-          ids.length === 0 ? 0 : (await db.run(`UPDATE ${table} SET deleted=0, updated_at=? WHERE deleted=1 AND id IN (${placeholders(ids.length)})${extra}`, [at, ...ids])).changes
-        ok = (await live('recipe', [receipt.id])) > 0
+        const live = async (table: string, ids: string[], extra = '', extraArgs: SqlValue[] = []): Promise<number> =>
+          ids.length === 0 ? 0 : (await db.run(`UPDATE ${table} SET deleted=0, updated_at=? WHERE deleted=1 AND id IN (${placeholders(ids.length)})${extra}`, [at, ...ids, ...extraArgs])).changes
+        // Only the delete this receipt describes: a later delete of the same recipe wrote it with another time and
+        // has its own receipt, so an older one cannot bring back part of it.
+        ok = (await db.run('UPDATE recipe SET deleted=0, updated_at=? WHERE deleted=1 AND id=? AND updated_at=?', [at, receipt.id, receipt.at])).changes > 0
         if (!ok) return
         for (const t of CHILD_TABLES) await live(t, receipt.children[t] ?? [])
         // WHERE deleted=1: an entry id is planId:day:slot and setEntry upserts, so a slot filled in the meantime is left as it is
-        await live('meal_plan_entry', receipt.entryIds)
+        // and only entries still on this recipe (a slot that was refilled and cleared since may point at another one)
+        await live('meal_plan_entry', receipt.entryIds, ' AND recipe_id=?', [receipt.id])
         const cooked = receipt.detachedEntryIds
         if (cooked.length) {
           await db.run(
