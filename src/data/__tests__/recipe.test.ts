@@ -72,10 +72,10 @@ describe('recipe repo', () => {
   it('soft-deletes with children and keeps tombstones for sync', async () => {
     const { repos, db } = await setup()
     const r = await repos.recipes.create(PANCAKES)
-    expect(await repos.recipes.remove(r.id)).toBe(true)
+    expect(await repos.recipes.remove(r.id)).toMatchObject({ id: r.id })
     expect(await repos.recipes.get(r.id)).toBeNull()
     expect(await repos.recipes.list()).toEqual([])
-    expect(await repos.recipes.remove(r.id)).toBe(false)
+    expect(await repos.recipes.remove(r.id)).toBeNull()
     expect((await db.all('SELECT * FROM recipe_ingredient WHERE deleted=0')).length).toBe(0)
     expect((await db.all('SELECT * FROM recipe_ingredient')).length).toBe(7)
   })
