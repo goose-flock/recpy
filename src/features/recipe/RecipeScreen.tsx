@@ -8,7 +8,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { Body, Figure, Label, Pill, Screen, Segmented, Sheet, Slab, Stepper, useTheme } from '@goose/ui-native'
 import { fontFamily } from '@goose/tokens'
 import { useRepos } from '../../app/_db'
+import type { RemoveReceipt } from '../../data/repo/recipe'
 import type { Recipe } from '../../data/types'
+import { syncTimerAlerts } from '../timers/service'
 import { files } from '../files/files'
 import { pictureUri } from '../files/images'
 import { addDays, dayOfWeek, weekDays, weekStartOf } from '../../plan/dates'
@@ -49,6 +51,7 @@ export function RecipeScreen() {
   const [draft, setDraft] = useState('')
   const [added, setAdded] = useState<string | null>(null)
   const [deleted, setDeleted] = useState<Recipe | null>(null)
+  const receiptRef = useRef<RemoveReceipt | null>(null)
   const deletedRef = useRef<Recipe | null>(null)
 
   const load = useCallback(async () => {
@@ -77,12 +80,20 @@ export function RecipeScreen() {
   )
 
   if (deleted) return <DeletedView recipe={deleted} onUndo={async () => {
-    const back = await repos.recipes.create(recipeToInput(deleted))
-    if (deleted.favorite) await repos.recipes.setFavorite(back.id, true)
-    if (deleted.wouldCookAgain !== null) await repos.recipes.setWouldCookAgain(back.id, deleted.wouldCookAgain)
+    // the same recipe comes back (id, favourite, cook stats, plan entries, session); the in-memory copy is the fallback
+    const receipt = receiptRef.current
+    let backId = deleted.id
+    if (!(receipt && (await repos.recipes.restore(receipt))) && !(await repos.recipes.get(deleted.id))) {
+      const back = await repos.recipes.create(recipeToInput(deleted))
+      backId = back.id
+      if (deleted.favorite) await repos.recipes.setFavorite(back.id, true)
+      if (deleted.wouldCookAgain !== null) await repos.recipes.setWouldCookAgain(back.id, deleted.wouldCookAgain)
+    }
+    receiptRef.current = null
     deletedRef.current = null
     setDeleted(null)
-    router.replace(routes.recipe(back.id))
+    void syncTimerAlerts(repos).catch(() => undefined)
+    router.replace(routes.recipe(backId))
   }} onExpire={() => {
     if (deleted.imageUrl) void files.removeImage(deleted.imageUrl)
     deletedRef.current = null
@@ -134,7 +145,8 @@ export function RecipeScreen() {
   }
 
   const remove = async () => {
-    await repos.recipes.remove(id)
+    receiptRef.current = await repos.recipes.remove(id)
+    void syncTimerAlerts(repos).catch(() => undefined)
     deletedRef.current = recipe
     setDeleted(recipe)
   }

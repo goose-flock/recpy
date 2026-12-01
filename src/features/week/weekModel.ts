@@ -24,6 +24,15 @@ export interface StripDay {
   strong: boolean
 }
 
+/**
+ * What the week shows when the library has no recipes: the hint, and the rows too whenever the week has an entry,
+ * so a leftover entry (cooked history, an "out" dinner) can still be opened and cleared.
+ */
+export function noRecipesView(recipeCount: number | null, rows: WeekRow[]): { hint: boolean; rows: boolean } {
+  if (recipeCount !== 0) return { hint: false, rows: true }
+  return { hint: true, rows: rows.some((r) => r.kind !== 'empty') }
+}
+
 export interface WeekRow {
   key: string
   day: string
