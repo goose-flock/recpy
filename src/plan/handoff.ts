@@ -3,7 +3,7 @@
 
 /**
  * The one event Recpy can build for another app: `recpy.meal_cooked` for Nibbl. Its contract lives in
- * `@goose/flock-events`; this is the only place Recpy fills it in. Nothing sends it yet (the Pantri list
+ * `@goose/flock-events`; this is the only place Recpy fills it in. `src/flock/nibbl.ts` sends it (the Pantri list
  * is `src/flock/pantri.ts`). Pure.
  *
  * The id is the same for the same content, so a receiver can ignore a re-send.

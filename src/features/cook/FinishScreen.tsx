@@ -9,10 +9,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, TextInput, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { fontFamily, gutter } from '@goose/tokens'
-import { Body, ChevronRight, Figure, Label, Screen, Slab, useTheme } from '@goose/ui-native'
+import { Body, ChevronRight, Figure, Label, Pill, Screen, Slab, useTheme } from '@goose/ui-native'
 import { useRepos } from '@/app/_db'
 import type { CookSession, Recipe } from '@/data/types'
 import { attachOwnPhoto, commitOwnPhoto, undoOwnPhoto, type OwnPhoto } from '@/features/files/ownPhoto'
+import { nibblLink } from '@/flock/link'
+import { logCookInNibbl, loggedCooks } from '@/flock/nibbl'
 import { routes } from '@/features/shared/nav'
 import { syncTimerAlerts } from '@/features/timers/service'
 import { DishTitle, HeaderAction } from './ui'
@@ -45,6 +47,8 @@ export function FinishScreen({ sessionId }: { sessionId: string }) {
   const [photo, setPhoto] = useState<OwnPhoto | null>(null)
   const [undoLeft, setUndoLeft] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [nibblInstalled, setNibblInstalled] = useState(false)
+  const [nibbl, setNibbl] = useState<'idle' | 'sending' | 'sent' | 'rejected'>(() => (loggedCooks.has(sessionId) ? 'sent' : 'idle'))
   const [mountedAt] = useState(() => Date.now())
   const photoRef = useRef<OwnPhoto | null>(null)
   useEffect(() => {
@@ -64,6 +68,22 @@ export function FinishScreen({ sessionId }: { sessionId: string }) {
       live = false
     }
   }, [repos, sessionId])
+
+  useEffect(() => {
+    let live = true
+    void nibblLink.installed().then((v) => live && setNibblInstalled(v))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const logInNibbl = useCallback(async () => {
+    if (nibbl === 'sending' || nibbl === 'sent') return
+    setNibbl('sending')
+    const r = await logCookInNibbl({ repos, link: nibblLink, done: loggedCooks }, { sessionId, now: Date.now() })
+    if (r === 'not_installed') setNibblInstalled(false)
+    setNibbl(r === 'sent' || r === 'already' ? 'sent' : 'rejected')
+  }, [nibbl, repos, sessionId])
 
   useEffect(() => {
     if (gone) router.dismissTo(routes.tonight())
@@ -171,6 +191,21 @@ export function FinishScreen({ sessionId }: { sessionId: string }) {
               style={{ minHeight: 56, paddingVertical: 10, fontSize: 17, lineHeight: 24, fontFamily: fontFamily.wordRegular, color: palette.ink, textAlignVertical: 'top' }}
             />
           </View>
+
+          {nibblInstalled ? (
+            <View style={{ marginTop: 16, alignItems: 'flex-start' }}>
+              <Pill
+                label={nibbl === 'sending' ? 'Logging…' : nibbl === 'sent' ? 'Logged' : 'Log in Nibbl'}
+                onPress={nibbl === 'sending' || nibbl === 'sent' ? undefined : () => void logInNibbl()}
+              />
+              {nibbl === 'sent' ? (
+                <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Logged in Nibbl</Body>
+              ) : null}
+              {nibbl === 'rejected' ? (
+                <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Nibbl did not take it. Open Nibbl once, then try again.</Body>
+              ) : null}
+            </View>
+          ) : null}
 
           {photo ? (
             <View style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

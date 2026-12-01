@@ -8,3 +8,8 @@ export const pantriLink: PantriLink = {
   installed: async () => false,
   send: async () => 'not_installed',
 }
+
+export const nibblLink: PantriLink = {
+  installed: async () => false,
+  send: async () => 'not_installed',
+}

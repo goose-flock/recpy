@@ -34,7 +34,9 @@ describe('buildPantriAddItems', () => {
   })
   it('drops a line Pantri would refuse and counts it', () => {
     const p = proj(['400 g spaghetti', '2 tomatoes'])
-    p.items[1] = { ...p.items[1], quantity: 0 }
+    // the projection is in aisle order, so pick the line by name, not by position
+    const i = p.items.findIndex((x) => x.name === 'Tomatoes')
+    p.items[i] = { ...p.items[i], quantity: 0 }
     const r = build(p)
     expect(r.ok).toBe(true)
     if (!r.ok) return
@@ -58,13 +60,13 @@ describe('buildPantriAddItems', () => {
     expect(c.event.id).not.toBe(a.event.id)
   })
   it('says empty for no lines', () => {
-    expect(build(proj([]))).toEqual({ ok: false, reason: 'empty' })
+    expect(build(proj([]))).toEqual({ ok: false, reason: 'empty', skipped: 0 })
   })
   it('says too-many over 200 lines', () => {
     const lines = Array.from({ length: 201 }, (_, i) => `${i + 1} g ingredient${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}x`)
     const p = proj(lines)
     expect(p.items.length).toBeGreaterThan(200)
-    expect(build(p)).toEqual({ ok: false, reason: 'too-many' })
+    expect(build(p)).toEqual({ ok: false, reason: 'too-many', skipped: 0 })
   })
   it('maps optional and approximate, and caps notes', () => {
     const p = proj(['1 cucumber'])
