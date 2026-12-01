@@ -40,7 +40,7 @@ table. `modules/` has two local native modules (`recpy-share-in` receives text a
 `assets/` the icons and splash art and `scripts/` the build tools.
 
 More in `docs/`: [data layer](docs/README-data.md), [data model](docs/data-model.md),
-[events Recpy can send to Pantri and Nibbl (proposed)](docs/flock-events.md) and [network calls](docs/api.md).
+[events Recpy sends to Pantri (and the Nibbl one it can build)](docs/flock-events.md) and [network calls](docs/api.md).
 
 ## Privacy
 

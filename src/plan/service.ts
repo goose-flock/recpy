@@ -8,7 +8,8 @@
 import type { Repos } from '../data/repo'
 import type { Recipe, PantryItem } from '../data/types'
 import { addDays, weekDays, weekStartOf } from './dates'
-import { buildNibblMealEvent, buildPantriListEvent, type NibblMealEvent, type PantriListEvent } from './handoff'
+import type { MealCookedEvent } from '@goose/flock-events'
+import { buildMealCooked } from './handoff'
 import { estimateMacros } from './macros'
 import { planWeek, type PlanResult } from './planner'
 import type { RankRecipe } from './rank'
@@ -80,31 +81,15 @@ export async function shoppingForWeek(repos: Repos, weekStart: string, opts: { t
   return { projection, planId: plan.id, listId }
 }
 
-/** Build the Recpy -> Pantri event for a week and remember that it was sent. */
-export async function pantriHandoffForWeek(repos: Repos, weekStart: string, now: number, opts: { today?: string } = {}): Promise<PantriListEvent | null> {
-  const { projection, planId, listId } = await shoppingForWeek(repos, weekStart, { today: opts.today, save: true })
-  if (!planId || !listId) return null
-  const plan = (await repos.plans.getWeek(weekStart))!
-  const recipes = new Map<string, { recipeId: string; title: string; servings: number }>()
-  for (const e of plan.entries) {
-    if (!e.recipeId || e.status === 'skipped') continue
-    const r = await repos.recipes.get(e.recipeId)
-    if (r) recipes.set(r.id, { recipeId: r.id, title: r.title, servings: (recipes.get(r.id)?.servings ?? 0) + e.servings })
-  }
-  const event = buildPantriListEvent({ planId, title: `Week of ${weekStart}`, projection, recipes: [...recipes.values()], issuedAt: now })
-  await repos.shopping.markHandedOff(listId, event.id, now)
-  return event
-}
-
 /** The Recpy -> Nibbl event for a finished cook session. */
-export async function nibblEventForSession(repos: Repos, sessionId: string, opts: { servingsEaten?: number; eatenAt?: number; now: number }): Promise<NibblMealEvent | null> {
+export async function nibblEventForSession(repos: Repos, sessionId: string, opts: { servingsEaten?: number; eatenAt?: number; now: number }): Promise<MealCookedEvent | null> {
   const s = await repos.cook.get(sessionId)
   if (!s) return null
   const r = await repos.recipes.get(s.recipeId)
   if (!r) return null
   const entry = s.entryId ? (await repos.plans.entries((await repos.plans.getWeekByEntry(s.entryId)) ?? '')).find((e) => e.id === s.entryId) : null
   const estimate = estimateMacros({ id: r.id, title: r.title, servings: r.servings, servingsMax: r.servingsMax, ingredients: r.ingredients, nutrition: r.nutrition }, opts.servingsEaten ?? 1)
-  return buildNibblMealEvent({
+  return buildMealCooked({
     sourceRef: `recpy:cook:${s.id}`, title: r.title, estimate, recipeServings: r.servings, eatenAt: opts.eatenAt ?? s.completedAt ?? opts.now,
     meal: entry?.slot ?? 'dinner', issuedAt: opts.now,
   })

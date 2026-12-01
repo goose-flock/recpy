@@ -11,6 +11,8 @@ import { useRepos } from '../../app/_db'
 import type { MealPlan, PlanEntry } from '../../data/types'
 import { weekStartOf } from '../../plan/dates'
 import { generateWeek } from '../../plan/service'
+import { sendWeekToPantri, type SendResult } from '../../flock/send'
+import { pantriLink } from '../../flock/link'
 import { SharedText } from '../add/sharedText'
 import { now as nowMs, today as todayOf } from '../shared/clock'
 import { routes } from '../shared/nav'
@@ -24,7 +26,23 @@ import { daysBefore, nextWeek, shareTitle, shopSlabText, weekModel, weekdayName,
 
 type Pick = { recipeId: string; title: string; reason?: string | null }
 type SheetState = { kind: 'add'; day: string } | { kind: 'entry'; row: WeekRow } | { kind: 'swap'; row: WeekRow } | { kind: 'move'; row: WeekRow } | null
+type PantriSend = { key: string; status: 'sending' | SendResult; skipped?: number }
 type Undo = { token: number; label: string; run(): Promise<void> }
+
+/** Whether Pantri is on this phone. Asked again on every focus: it can be installed or removed while the sheet is closed. */
+function usePantriInstalled(): [boolean, (v: boolean) => void] {
+  const [installed, setInstalled] = useState(false)
+  useFocusEffect(
+    useCallback(() => {
+      let live = true
+      void pantriLink.installed().then((v) => live && setInstalled(v))
+      return () => {
+        live = false
+      }
+    }, []),
+  )
+  return [installed, setInstalled]
+}
 
 export function WeekScreen() {
   const router = useRouter()
@@ -44,6 +62,8 @@ export function WeekScreen() {
   const [warnings, setWarnings] = useState<string[]>([])
   const [sheet, setSheet] = useState<SheetState>(null)
   const [undo, setUndo] = useState<Undo | null>(null)
+  const [pantriInstalled, setPantriInstalled] = usePantriInstalled()
+  const [pantriSend, setPantriSend] = useState<PantriSend | null>(null)
 
   const model = weekModel({ weekStart, today, plan, titles, cookedMinutes: minutes })
 
@@ -79,6 +99,28 @@ export function WeekScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repos, weekStart, shopKey, plan, today])
   const shopLines = shopCount && shopCount.key === shopKey ? shopCount.n : 0
+
+  // what a Pantri send covers: the slab's days and the plan's dinners; a change in either makes it sendable again
+  const sendKey = `${shopKey}|${(plan?.entries ?? []).map((e) => `${e.id}:${e.recipeId}:${e.servings}:${e.status}`).join(',')}`
+  const sendNow = pantriSend && pantriSend.key === sendKey ? pantriSend.status : null
+  const sendSkipped = pantriSend && pantriSend.key === sendKey ? pantriSend.skipped ?? 0 : 0
+  const skippedText = sendSkipped > 0 ? `${sendSkipped} ${sendSkipped === 1 ? 'line was' : 'lines were'} skipped because Pantri could not take ${sendSkipped === 1 ? 'it' : 'them'} (no amount or no name).` : ''
+
+  const sendToPantri = async () => {
+    const key = sendKey
+    setPantriSend({ key, status: 'sending' })
+    let status: PantriSend['status']
+    let skipped = 0
+    try {
+      const r = await sendWeekToPantri({ repos, link: pantriLink }, { weekStart, days: model.shopDays, today, now: nowMs() })
+      if (r.status === 'not_installed') setPantriInstalled(false)
+      status = r.status
+      skipped = r.skipped
+    } catch {
+      status = 'rejected'
+    }
+    setPantriSend({ key, status, skipped })
+  }
 
   const newUndo = (label: string, run: () => Promise<void>) => setUndo({ token: Date.now(), label, run })
 
@@ -188,6 +230,27 @@ export function WeekScreen() {
         {model.emptyDays.length > 0 && (recipeCount ?? 0) >= 3 ? (
           <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
             <Pill label="Fill the empty days" onPress={() => void fill()} />
+          </View>
+        ) : null}
+
+        {pantriInstalled && model.shopDays.length > 0 && shopLines > 0 ? (
+          <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
+            <Pill
+              label={sendNow === 'sending' ? 'Sending…' : sendNow === 'sent' ? (sendSkipped > 0 ? `Sent to Pantri, ${sendSkipped} skipped` : 'Sent to Pantri') : 'Send to Pantri'}
+              onPress={sendNow === 'sending' || sendNow === 'sent' ? undefined : () => void sendToPantri()}
+            />
+            {sendNow === 'sent' && sendSkipped > 0 ? (
+              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>{skippedText}</Body>
+            ) : null}
+            {sendNow === 'empty' && sendSkipped > 0 ? (
+              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Nothing was sent: {skippedText}</Body>
+            ) : null}
+            {sendNow === 'rejected' ? (
+              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Pantri did not take the list. Open Pantri once, then try again.</Body>
+            ) : null}
+            {sendNow === 'too-many' ? (
+              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Too many items to send at once (over 200).</Body>
+            ) : null}
           </View>
         ) : null}
 
