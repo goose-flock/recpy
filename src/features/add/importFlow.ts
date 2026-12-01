@@ -9,7 +9,7 @@ import { importRecipesFromHtml } from '../../import/html-recipe'
 import { importLooseText } from '../../import/loose-text'
 import { importRecipeFromText } from '../../import/text-recipe'
 import type { ImportedRecipe } from '../../import/types'
-import { socialHost, type Classified, type SocialHost } from './classify'
+import { looksLikeRecipe, socialHost, type Classified, type SocialHost } from './classify'
 import type { FetchError, PageResult } from './pageTypes'
 import { metaDescription } from './socialMeta'
 
@@ -72,7 +72,7 @@ function fromText(text: string, url: string | null, origin: Origin): FlowState {
   const headed = importRecipeFromText(text)
   const found = headed ?? importLooseText(text)
   if (!found) return { name: 'unreadable-text' }
-  const kind: PreviewKind = headed ? 'recipe' : 'caption'
+  const kind: PreviewKind = headed || looksLikeRecipe(text) ? 'recipe' : 'caption'
   const recipe: ImportedRecipe = { ...found, sourceUrl: url ?? found.sourceUrl }
   return { name: 'preview', preview: { recipe, origin, kind, notes: [] }, url }
 }

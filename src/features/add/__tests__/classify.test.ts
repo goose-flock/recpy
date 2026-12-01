@@ -59,8 +59,11 @@ describe('classifyPaste', () => {
   it('text with Ingredients and Method headings is a recipe', () => {
     expect(classifyPaste('Pancakes\nIngredients\n2 eggs\n1 cup flour\nMethod\nMix and fry.').kind).toBe('recipe')
   })
-  it('only one of the headings is a caption', () => {
-    expect(classifyPaste('Pancakes\nIngredients\n2 eggs\n1 cup flour\nMix and fry.').kind).toBe('caption')
+  it('only one heading and a prose caption is a caption', () => {
+    expect(classifyPaste('Pancakes\nIngredients\nso good, we had them every Sunday\nMy mum made them').kind).toBe('caption')
+  })
+  it('only one heading but lines that read as ingredients and a step is a recipe', () => {
+    expect(classifyPaste('Pancakes\nIngredients\n2 eggs\n1 cup flour\nMix and fry.').kind).toBe('recipe')
   })
   it('any other text is a caption', () => {
     expect(classifyPaste('crispy gnocchi, burrata\n500g gnocchi\npan fry the gnocchi')).toMatchObject({ kind: 'caption' })
