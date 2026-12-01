@@ -8,7 +8,9 @@ import { openMemoryDb } from '../data/testDb'
 import { createRepos } from '../data/repo'
 import { importPaprika, importRecipes, importRecipesFromHtml } from '../import'
 import { makeZip, paprikaEntry } from '../import/__tests__/zip-helper'
-import { decodeFragment, encodeFragment, generateWeek, mulberry32, nibblEventForSession, pantriHandoffForWeek, shoppingForWeek, type PantriListEvent } from '../plan'
+import { fitsEvent } from '@goose/flock-events'
+import { generateWeek, mulberry32, nibblEventForSession, shoppingForWeek } from '../plan'
+import { buildPantriAddItems } from '../flock/pantri'
 
 const fixtures = join(__dirname, '..', 'import', 'fixtures')
 const NOW = Date.UTC(2026, 10, 6, 12)
@@ -95,17 +97,15 @@ describe('week -> list -> handoff', () => {
     const { projection } = await shoppingForWeek(repos, weekStart, { today: TODAY })
     expect(projection.items.length).toBeGreaterThan(10)
     expect(projection.items.every((i) => i.recipes.length > 0)).toBe(true)
-    const ev = (await pantriHandoffForWeek(repos, weekStart, NOW, { today: TODAY }))!
-    expect(ev.type).toBe('recpy.shopping_list')
-    expect(ev.items.length).toBe(projection.items.length)
-    const list = (await repos.shopping.forPlan(plan.id))!
-    expect(list.handoffId).toBe(ev.id)
-    const fragment = encodeFragment(ev)
-    expect(fragment.ok).toBe(true)
-    expect(fragment.ok && decodeFragment<PantriListEvent>(fragment.fragment)?.id).toBe(ev.id)
+    const built = buildPantriAddItems({ projection, planId: plan.id, weekStart, issuedAt: NOW })
+    expect(built.ok).toBe(true)
+    if (!built.ok) return
+    expect(built.event.action).toBe('pantri.add_items')
+    expect(built.event.input.items.length).toBe(projection.items.length)
+    expect(fitsEvent(built.event)).toBe(true)
     // sending again produces the same id: Pantri can ignore the duplicate
-    const again = (await pantriHandoffForWeek(repos, weekStart, NOW + 5000, { today: TODAY }))!
-    expect(again.id).toBe(ev.id)
+    const again = buildPantriAddItems({ projection, planId: plan.id, weekStart, issuedAt: NOW + 5000 })
+    expect(again.ok && again.event.id).toBe(built.event.id)
   })
 
   it('regenerating keeps locked meals', async () => {
@@ -135,7 +135,7 @@ describe('week -> list -> handoff', () => {
     const { projection, planId } = await shoppingForWeek(repos, '2030-01-07')
     expect(projection.items).toEqual([])
     expect(planId).toBeNull()
-    expect(await pantriHandoffForWeek(repos, '2030-01-07', NOW)).toBeNull()
+    expect(buildPantriAddItems({ projection, planId: 'x', weekStart: '2030-01-07', issuedAt: NOW })).toEqual({ ok: false, reason: 'empty' })
   })
 
   it('respects a US unit setting', async () => {
@@ -169,7 +169,7 @@ describe('cooking -> Nibbl', () => {
     expect(ev).toMatchObject({ type: 'recpy.meal_cooked', recipeId: entry.recipeId, sourceRef: `recpy:cook:${s.id}`, meal: 'dinner', eatenAt: NOW })
     expect(ev.uncertainty.basis).toMatch(/declared|ingredients/)
     expect(ev.uncertainty.kcalLow).toBeLessThan(ev.uncertainty.kcalHigh)
-    expect(encodeFragment(ev).ok).toBe(true)
+    expect(fitsEvent(ev)).toBe(true)
     expect(await nibblEventForSession(repos, 'missing', { now: NOW })).toBeNull()
   })
 })

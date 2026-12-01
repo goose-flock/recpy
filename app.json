@@ -79,6 +79,10 @@
         }
       ],
       "expo-font",
+      [
+        "@goose/flock-link",
+        { "sendTo": ["eu.gooseapps.flock.pantri"] }
+      ],
       "./modules/recpy-timer-service/app.plugin.js",
       [
         "expo-image-picker",

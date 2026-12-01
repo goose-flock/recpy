@@ -136,9 +136,14 @@ export function shopSlabText(shopDays: readonly string[], lineCount: number): st
 
 /** The title of the week's share, "Recpy · week of 16 Nov". */
 export function shareTitle(weekStart: string): string {
+  return `Recpy · week of ${weekDayMonth(weekStart)}`
+}
+
+/** "16 Nov": the week's first day, short. */
+export function weekDayMonth(weekStart: string): string {
   const [, m, d] = weekStart.split('-').map(Number)
   const month = MONTH_SHORT[m - 1][0] + MONTH_SHORT[m - 1].slice(1).toLowerCase()
-  return `Recpy · week of ${d} ${month}`
+  return `${d} ${month}`
 }
 
 /** The next and the previous week's start. */
