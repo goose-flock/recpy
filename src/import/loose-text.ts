@@ -143,6 +143,8 @@ function readLines(lines: string[], text: string): ImportedRecipe | null {
   let mode: 'auto' | 'ingredients' | 'steps' = 'auto'
   const ingredientLines: string[] = []
   const stepTexts: string[] = []
+  // Lines no rule claimed, with how many ingredients came before each; used when a list is followed by plain steps.
+  const unplaced: { line: string; after: number }[] = []
   let servingsSet = false
 
   const addIngredientParts = (line: string, all: boolean) => {
@@ -191,6 +193,12 @@ function readLines(lines: string[], text: string): ImportedRecipe | null {
       continue
     }
     line = line.replace(/\s+/g, ' ')
+    // a short first line followed by "Serves 4" is the title, even when it opens with a cooking word ("Mix and match")
+    if (!seenContent && title === null && line.length <= 60 && queue.length && META_RE.test(queue[0]) && !isQuantityLed(line) && !NUMBERED_RE.test(line)) {
+      title = titleFromFirstLine(line)
+      seenContent = true
+      continue
+    }
     const numbered = NUMBERED_RE.exec(line)
     if (numbered) {
       stepTexts.push(upperFirst(numbered[2].trim()))
@@ -252,7 +260,15 @@ function readLines(lines: string[], text: string): ImportedRecipe | null {
       continue
     }
     if (title === null && ingredientLines.length === 0 && stepTexts.length === 0 && line.length <= 60) title = titleFromFirstLine(line)
-    // anything else is chatter ("so easy!") and is dropped
+    // anything else is chatter ("so easy!"); kept aside in case it turns out to be the method
+    unplaced.push({ line, after: ingredientLines.length })
+  }
+
+  // Ingredients with no step found: plain sentences right after the last ingredient are the method ("Eat it.").
+  if (stepTexts.length === 0 && ingredientLines.length >= 2) {
+    for (const u of unplaced) {
+      if (u.after === ingredientLines.length && words(u.line) >= 2 && !/[!?]$/.test(u.line) && !isQuantityLed(u.line)) stepTexts.push(...splitSteps(u.line))
+    }
   }
 
   for (const l of ingredientLines) r.ingredients.push({ group: null, parsed: parseIngredientLine(l) })
