@@ -157,6 +157,27 @@ export function createRecipeRepo(db: Db, opts?: RepoOptions) {
     }
   }
 
+  /** SQL: `col` names a recipe id that has no live recipe. */
+  const orphan = (col: string) => `${col} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM recipe r WHERE r.id=${col} AND r.deleted=0)`
+
+  /** Settle every row that points at a recipe that is gone (only `recipeId`'s, when given). Run inside a transaction. */
+  async function settleOrphans(recipeId?: string): Promise<{ entries: number; detached: number; sessions: number }> {
+    const only = recipeId ? ' AND recipe_id=?' : ''
+    const args: SqlValue[] = recipeId ? [recipeId] : []
+    const detached = (await db.run(
+      `UPDATE meal_plan_entry SET recipe_id=NULL, updated_at=? WHERE deleted=0 AND status='cooked' AND trim(coalesce(title,''))<>'' AND ${orphan('recipe_id')}${only}`,
+      [ctx.now(), ...args],
+    )).changes
+    const entries = await softDelete(ctx, 'meal_plan_entry', `${orphan('recipe_id')}${only}`, args)
+    const open = `deleted=0 AND phase IN ('prep','cooking') AND ${orphan('recipe_id')}${only}`
+    await db.run(
+      `UPDATE cook_timer SET status='cancelled', updated_at=? WHERE deleted=0 AND status IN ('running','paused') AND session_id IN (SELECT id FROM cook_session WHERE ${open})`,
+      [ctx.now(), ...args],
+    )
+    const sessions = (await db.run(`UPDATE cook_session SET phase='abandoned', completed_at=?, updated_at=? WHERE ${open}`, [ctx.now(), ctx.now(), ...args])).changes
+    return { entries, detached, sessions }
+  }
+
   function columns(input: RecipeInput, existing?: Row): Record<string, SqlValue> {
     const pick = <T extends SqlValue>(v: T | undefined, col: string, fallback: T): T =>
       v !== undefined ? v : existing ? (existing[col] as T) : fallback
@@ -255,13 +276,36 @@ export function createRecipeRepo(db: Db, opts?: RepoOptions) {
       return get(id)
     },
 
+    /**
+     * Delete a recipe and everything that points at it, in one transaction: its children, its planned and skipped
+     * plan entries, and any open cook session. Cooked entries are history, so they stay and keep the recipe's real
+     * title (see `sweepOrphans`). Nothing is left that shows as a nameless "Recipe".
+     */
     async remove(id: string): Promise<boolean> {
       let n = 0
       await ctx.db.transaction(async () => {
+        const cur = await db.get<{ title: string }>('SELECT title FROM recipe WHERE id=? AND deleted=0', [id])
+        if (!cur) return
+        // snapshot the title first: a cooked entry outlives the recipe and must still say what was cooked
+        await db.run("UPDATE meal_plan_entry SET title=?, updated_at=? WHERE deleted=0 AND recipe_id=? AND status='cooked'", [cur.title, ctx.now(), id])
         n = await softDelete(ctx, 'recipe', 'id=?', [id])
         for (const t of ['recipe_ingredient', 'recipe_step', 'recipe_tag', 'recipe_note']) await softDelete(ctx, t, 'recipe_id=?', [id])
+        await settleOrphans(id)
       })
       return n > 0
+    },
+
+    /**
+     * One-time cleanup, safe to run any time and as often as you like: it touches only rows whose recipe id has no live
+     * recipe. Planned and skipped plan entries are removed; cooked ones with a title are kept as plain, named meals;
+     * cooked ones with no title are removed (nothing says what they were); open cook sessions are abandoned.
+     */
+    async sweepOrphans(): Promise<{ entries: number; detached: number; sessions: number }> {
+      let out = { entries: 0, detached: 0, sessions: 0 }
+      await ctx.db.transaction(async () => {
+        out = await settleOrphans()
+      })
+      return out
     },
 
     async list(q: RecipeQuery = {}): Promise<RecipeSummary[]> {

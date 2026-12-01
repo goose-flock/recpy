@@ -26,6 +26,8 @@ export function bootstrapData(): Promise<AppData> {
   booting ??= (async () => {
     const db = await openDb()
     const repos = createRepos(db)
+    // One-time cleanup of plan entries whose recipe was deleted before delete cleaned up after itself. Never blocks boot.
+    await repos.recipes.sweepOrphans().catch(() => undefined)
     publishSettings(await repos.profile.getSettings()) // seeds the live settings value (useSettings) and haptics
     return { db, repos }
   })()

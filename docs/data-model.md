@@ -31,6 +31,10 @@ SQLite on device (`expo-sqlite`). Source: `src/data/schema.ts` (versioned migrat
   ingredients ("eggs" finds `egg`). Parameters are bound, never interpolated.
 - **Finishing a cook** (`cook.finish`) writes the session, bumps `recipe.cook_count`/`last_cooked_at`, copies rating and
   would-cook-again to the recipe, marks the plan entry cooked and cancels running timers, in one transaction.
+- **Deleting a recipe** (`recipes.remove`) soft-deletes it with its children and, in the same transaction, removes its planned
+  and skipped plan entries and abandons its open cook session. Cooked entries stay as history: they lose the recipe id and
+  keep the recipe's title, so the week still says what was cooked. `recipes.sweepOrphans` does the same for rows left by
+  older versions (only rows whose recipe id has no live recipe) and runs once at app start.
 - **Regenerating a week** (`generateWeek`) replaces only entries that are unlocked and still `planned`. Cooked and locked
   meals keep their slots and count towards variety.
 - **Shopping list regeneration** keeps the tick of any line whose `line_key` is still present and keeps the handoff record.
