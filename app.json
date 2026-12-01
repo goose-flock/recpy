@@ -81,7 +81,7 @@
       "expo-font",
       [
         "@goose/flock-link",
-        { "sendTo": ["eu.gooseapps.flock.pantri"] }
+        { "sendTo": ["eu.gooseapps.flock.pantri", "eu.gooseapps.flock.nibbl"] }
       ],
       "./modules/recpy-timer-service/app.plugin.js",
       [
