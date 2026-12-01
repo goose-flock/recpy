@@ -1,0 +1,21 @@
+{
+  "title": "Crispy gnocchi with burrata",
+  "servings": 2,
+  "ingredients": [
+    "500|g|gnocchi|",
+    "250|g|cherry tomatoes|",
+    "1|ball|burrata|",
+    "3|clove|garlic|",
+    "||basil|",
+    "||olive oil|",
+    "||chilli flakes|"
+  ],
+  "steps": [
+    "Pan fry the gnocchi in oil until golden (8 min)",
+    "Add tomatoes + garlic, 5 more min",
+    "Tear burrata over the top"
+  ],
+  "warnings": [
+    "no servings in the text, set to 2"
+  ]
+}

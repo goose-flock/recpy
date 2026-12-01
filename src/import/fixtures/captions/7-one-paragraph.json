@@ -1,0 +1,20 @@
+{
+  "title": "Garlic butter prawns",
+  "servings": 2,
+  "ingredients": [
+    "400|g|prawns|",
+    "4|clove|garlic|",
+    "50|g|butter|",
+    "1||lemon|",
+    "||parsley|"
+  ],
+  "steps": [
+    "Melt the butter in a pan",
+    "Add the garlic and cook 1 minute.",
+    "Add the prawns and cook 3 minutes each side.",
+    "Squeeze over the lemon and sprinkle with parsley."
+  ],
+  "warnings": [
+    "no servings in the text, set to 2"
+  ]
+}

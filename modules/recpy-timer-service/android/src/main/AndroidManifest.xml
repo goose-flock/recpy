@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+
+  <application>
+    <!-- Keeps the cooking timers alive while Recpy is closed, shows one card per timer and rings at the end.
+         No SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM: the service alone is what is measured. -->
+    <service
+      android:name="expo.modules.recpytimerservice.RecpyTimerService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Cooking timers the user started; ring at the end" />
+    </service>
+  </application>
+</manifest>

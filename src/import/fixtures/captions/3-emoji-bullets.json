@@ -1,0 +1,20 @@
+{
+  "title": "Black bean tacos",
+  "servings": 2,
+  "ingredients": [
+    "1||onion|diced",
+    "2|can|black beans|drained",
+    "1|tsp|smoked paprika|",
+    "2|clove|garlic|",
+    "8||small tortillas|",
+    "1||avocado|"
+  ],
+  "steps": [
+    "Fry the onion and garlic until soft",
+    "Add the beans and paprika, mash a little, cook 5 minutes",
+    "Warm the tortillas, fill, top with avocado"
+  ],
+  "warnings": [
+    "no servings in the text, set to 2"
+  ]
+}
