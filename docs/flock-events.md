@@ -1,9 +1,8 @@
 # Flock events leaving Recpy
 
-Status: Recpy sends **one** event today, `pantri.add_items`, from the week sheet to Pantri. `recpy.meal_cooked` has
-a builder and a contract but **no sender yet**: whether the finish screen gets a "Log in Nibbl" button is an open
-owner question. Both contracts live in `@goose/flock-events` (vendored in `vendor/goose/`); this repo holds no copy of
-them. If this document and the kit disagree, the kit wins.
+Status: Recpy sends two events: `pantri.add_items` from the week sheet to Pantri, and `recpy.meal_cooked` from the
+finish screen's "Log in Nibbl" pill to Nibbl (shown only when Nibbl is installed). Both contracts live in `@goose/flock-events` (vendored in
+`vendor/goose/`); this repo holds no copy of them. If this document and the kit disagree, the kit wins.
 
 ## Principles
 
@@ -73,11 +72,14 @@ keeping the larger amount. Lines the person typed by hand are never touched.
 | Other | `other` |
 | Pantry | `pantry`, except shelf `spices` or `sauces` gives `spices_sauces`, and shelf `baking` gives `baking` |
 
-## `recpy.meal_cooked` (Recpy to Nibbl): contract only
+## `recpy.meal_cooked` (Recpy to Nibbl)
 
 Built by `buildMealCooked` (`src/plan/handoff.ts`) from `estimateMacros` (`src/plan/macros.ts`); `nibblEventForSession`
 makes it for a finished cook session. The type is the kit's `MealCookedEvent`, checked by `validateMealCooked`.
-**Nothing sends it.** Nibbl can receive it (Recpy is in its accept list). The **uncertainty field is part of the
+The finish screen's "Log in Nibbl" pill sends it (`src/flock/nibbl.ts`), one serving per cook session. For the link to
+work, `app.json` must list Nibbl in the flock-link plugin's `sendTo` next to Pantri: that is what puts Nibbl in the
+manifest's `<queries>` (so `isInstalled` can see it) and adds `uses-permission` for Nibbl's `FLOCK_LINK` permission.
+Nibbl has Recpy in its accept list. The **uncertainty field is part of the
 contract, not decoration**: `sourceRef` is `recpy:cook:<cookSessionId>`, `portion` is what to log, and
 `uncertainty` carries the range. See the kit README for the full shape.
 
