@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { validateActionApply } from '@goose/flock-events'
 import { projectShoppingList } from '../../plan/shopping'
 import { planned } from '../../plan/__tests__/helpers'
-import { buildPantriAddItems, weekTitle } from '../pantri'
+import { buildPantriAddItems, mapUnit, weekTitle } from '../pantri'
 
 const proj = (lines = ['400 g spaghetti', '2 cloves garlic', 'salt', '2 tomatoes', '1 cucumber']) =>
   projectShoppingList([{ servings: 4, recipe: planned('a', 'Pasta', 4, lines) }])
@@ -21,6 +21,25 @@ describe('buildPantriAddItems', () => {
     expect(r.event.input).toMatchObject({ listId: null, title: 'Week of 16 Nov', sourceRef: 'recpy:plan:p1', subtractStock: false })
     expect(r.event.input.items.find((i) => i.name === 'Cucumber')).toMatchObject({ qty: 1, unit: null, aisle: 'produce' })
     expect(r.event.input.items.find((i) => i.name === 'Spaghetti')).toMatchObject({ qty: 400, unit: 'g' })
+  })
+  it('maps units Pantri does not know', () => {
+    expect(mapUnit(500, 'mg')).toEqual({ qty: 0.5, unit: 'g' })
+    expect(mapUnit(2, 'pint')).toEqual({ qty: 946.352, unit: 'ml' })
+    expect(mapUnit(1, 'quart')).toEqual({ qty: 946.353, unit: 'ml' })
+    expect(mapUnit(1, 'gallon')).toEqual({ qty: 3785.41, unit: 'ml' })
+    expect(mapUnit(2, 'dozen')).toEqual({ qty: 24, unit: null })
+    expect(mapUnit(3, 'knob')).toEqual({ qty: 3, unit: null, note: '3 knob' })
+    expect(mapUnit(5, 'cm')).toEqual({ qty: 5, unit: null, note: '5 cm' })
+    expect(mapUnit(400, 'g')).toEqual({ qty: 400, unit: 'g' })
+  })
+  it('drops a line Pantri would refuse and counts it', () => {
+    const p = proj(['400 g spaghetti', '2 tomatoes'])
+    p.items[1] = { ...p.items[1], quantity: 0 }
+    const r = build(p)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.skipped).toBe(1)
+    expect(r.event.input.items.map((i) => i.name)).toEqual(['Spaghetti'])
   })
   it('titles the week', () => {
     expect(weekTitle('2026-11-02')).toBe('Week of 2 Nov')

@@ -26,7 +26,7 @@ import { daysBefore, nextWeek, shareTitle, shopSlabText, weekModel, weekdayName,
 
 type Pick = { recipeId: string; title: string; reason?: string | null }
 type SheetState = { kind: 'add'; day: string } | { kind: 'entry'; row: WeekRow } | { kind: 'swap'; row: WeekRow } | { kind: 'move'; row: WeekRow } | null
-type PantriSend = { key: string; status: 'sending' | SendResult }
+type PantriSend = { key: string; status: 'sending' | SendResult; skipped?: number }
 type Undo = { token: number; label: string; run(): Promise<void> }
 
 /** Whether Pantri is on this phone. Asked again on every focus: it can be installed or removed while the sheet is closed. */
@@ -103,19 +103,23 @@ export function WeekScreen() {
   // what a Pantri send covers: the slab's days and the plan's dinners; a change in either makes it sendable again
   const sendKey = `${shopKey}|${(plan?.entries ?? []).map((e) => `${e.id}:${e.recipeId}:${e.servings}:${e.status}`).join(',')}`
   const sendNow = pantriSend && pantriSend.key === sendKey ? pantriSend.status : null
+  const sendSkipped = pantriSend && pantriSend.key === sendKey ? pantriSend.skipped ?? 0 : 0
+  const skippedText = sendSkipped > 0 ? `${sendSkipped} ${sendSkipped === 1 ? 'line was' : 'lines were'} skipped because Pantri could not take ${sendSkipped === 1 ? 'it' : 'them'} (no amount or no name).` : ''
 
   const sendToPantri = async () => {
     const key = sendKey
     setPantriSend({ key, status: 'sending' })
     let status: PantriSend['status']
+    let skipped = 0
     try {
       const r = await sendWeekToPantri({ repos, link: pantriLink }, { weekStart, days: model.shopDays, today, now: nowMs() })
-      if (r === 'not_installed') setPantriInstalled(false)
-      status = r
+      if (r.status === 'not_installed') setPantriInstalled(false)
+      status = r.status
+      skipped = r.skipped
     } catch {
       status = 'rejected'
     }
-    setPantriSend({ key, status })
+    setPantriSend({ key, status, skipped })
   }
 
   const newUndo = (label: string, run: () => Promise<void>) => setUndo({ token: Date.now(), label, run })
@@ -232,9 +236,15 @@ export function WeekScreen() {
         {pantriInstalled && model.shopDays.length > 0 && shopLines > 0 ? (
           <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
             <Pill
-              label={sendNow === 'sending' ? 'Sending…' : sendNow === 'sent' ? 'Sent to Pantri' : 'Send to Pantri'}
+              label={sendNow === 'sending' ? 'Sending…' : sendNow === 'sent' ? (sendSkipped > 0 ? `Sent to Pantri, ${sendSkipped} skipped` : 'Sent to Pantri') : 'Send to Pantri'}
               onPress={sendNow === 'sending' || sendNow === 'sent' ? undefined : () => void sendToPantri()}
             />
+            {sendNow === 'sent' && sendSkipped > 0 ? (
+              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>{skippedText}</Body>
+            ) : null}
+            {sendNow === 'empty' && sendSkipped > 0 ? (
+              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Nothing was sent: {skippedText}</Body>
+            ) : null}
             {sendNow === 'rejected' ? (
               <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Pantri did not take the list. Open Pantri once, then try again.</Body>
             ) : null}

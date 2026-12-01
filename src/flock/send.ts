@@ -9,19 +9,25 @@ import { buildPantriAddItems } from './pantri'
 
 export type SendResult = 'sent' | 'not_installed' | 'rejected' | 'empty' | 'too-many'
 
+/** `skipped` is how many lines were left out because Pantri would refuse them (quantity 0, empty name). */
+export interface SendOutcome {
+  status: SendResult
+  skipped: number
+}
+
 /**
  * `days` are the slab's days (`model.shopDays`), so Pantri gets the same lines the slab counts and shares.
  */
 export async function sendWeekToPantri(
   deps: { repos: Repos; link: PantriLink },
   o: { weekStart: string; days: readonly string[]; today: string; now: number },
-): Promise<SendResult> {
-  if (!(await deps.link.installed())) return 'not_installed'
+): Promise<SendOutcome> {
+  if (!(await deps.link.installed())) return { status: 'not_installed', skipped: 0 }
   const plan = await deps.repos.plans.getWeek(o.weekStart)
-  if (!plan) return 'empty'
+  if (!plan) return { status: 'empty', skipped: 0 }
   const projection = await shoppingForDays(deps.repos, o.weekStart, o.days, o.today)
   const built = buildPantriAddItems({ projection, planId: plan.id, weekStart: o.weekStart, issuedAt: o.now })
-  if (!built.ok) return built.reason === 'too-many' ? 'too-many' : built.reason === 'empty' ? 'empty' : 'rejected'
+  if (!built.ok) return { status: built.reason === 'too-many' ? 'too-many' : built.reason === 'empty' ? 'empty' : 'rejected', skipped: built.skipped }
   const res = await deps.link.send(JSON.stringify(built.event))
-  return res === 'delivered' ? 'sent' : res
+  return { status: res === 'delivered' ? 'sent' : res, skipped: built.skipped }
 }

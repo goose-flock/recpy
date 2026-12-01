@@ -31,13 +31,13 @@ describe('sendWeekToPantri', () => {
   it('does nothing when Pantri is not installed', async () => {
     const { repos } = await world()
     const { link, sent } = fakeLink(false)
-    expect(await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: ['2026-11-21'], today: TODAY, now: 1 })).toBe('not_installed')
+    expect((await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: ['2026-11-21'], today: TODAY, now: 1 })).status).toBe('not_installed')
     expect(sent).toEqual([])
   })
   it('sends the lines of the given days only', async () => {
     const { repos } = await world()
     const { link, sent } = fakeLink(true)
-    expect(await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: ['2026-11-21'], today: TODAY, now: 1 })).toBe('sent')
+    expect((await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: ['2026-11-21'], today: TODAY, now: 1 })).status).toBe('sent')
     expect(sent).toHaveLength(1)
     const check = validateActionApply(JSON.parse(sent[0]), 'pantri.add_items')
     expect(check.ok).toBe(true)
@@ -46,13 +46,13 @@ describe('sendWeekToPantri', () => {
   it('reports a rejected send', async () => {
     const { repos } = await world()
     const { link } = fakeLink(true, 'rejected')
-    expect(await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: ['2026-11-21', '2026-11-22'], today: TODAY, now: 1 })).toBe('rejected')
+    expect((await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: ['2026-11-21', '2026-11-22'], today: TODAY, now: 1 })).status).toBe('rejected')
   })
   it('says empty when the days have no lines, and sends nothing', async () => {
     const { repos } = await world()
     const { link, sent } = fakeLink(true)
-    expect(await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: [], today: TODAY, now: 1 })).toBe('empty')
-    expect(await sendWeekToPantri({ repos, link }, { weekStart: '2030-01-07', days: ['2030-01-08'], today: TODAY, now: 1 })).toBe('empty')
+    expect((await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: [], today: TODAY, now: 1 })).status).toBe('empty')
+    expect((await sendWeekToPantri({ repos, link }, { weekStart: '2030-01-07', days: ['2030-01-08'], today: TODAY, now: 1 })).status).toBe('empty')
     expect(sent).toEqual([])
   })
 })

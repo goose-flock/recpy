@@ -135,7 +135,7 @@ describe('week -> list -> handoff', () => {
     const { projection, planId } = await shoppingForWeek(repos, '2030-01-07')
     expect(projection.items).toEqual([])
     expect(planId).toBeNull()
-    expect(buildPantriAddItems({ projection, planId: 'x', weekStart: '2030-01-07', issuedAt: NOW })).toEqual({ ok: false, reason: 'empty' })
+    expect(buildPantriAddItems({ projection, planId: 'x', weekStart: '2030-01-07', issuedAt: NOW })).toEqual({ ok: false, reason: 'empty', skipped: 0 })
   })
 
   it('respects a US unit setting', async () => {
