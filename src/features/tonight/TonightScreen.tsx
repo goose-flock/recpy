@@ -109,7 +109,7 @@ export function TonightScreen() {
   )
 
   let body: ReactNode
-  if (data.state === 'first-run') body = <TonightFirstRun header={header(false)} modals={modals} />
+  if (data.state === 'first-run') body = <TonightFirstRun header={header(true)} modals={modals} />
   else if (data.state === 'cooking') {
     const { cooking } = data
     body = <TonightCooking header={header(true)} modals={modals} cooking={cooking} live={live} onStop={() => setStop({ sessionId: cooking.session.id, title: cooking.title })} />
