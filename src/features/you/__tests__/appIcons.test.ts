@@ -42,10 +42,12 @@ describe('app icon sets', () => {
     expect(app.android.package).toBe('eu.gooseapps.flock.recpy')
   })
 
-  it('the splash is true black with the clay foreground at 200 dp', () => {
+  it('the splash is true black with the cutout foreground at 200 dp', () => {
     const splash = (app.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen') as [string, Record<string, string | number>]
     expect(splash[1].backgroundColor).toBe('#000000')
     expect(splash[1].imageWidth).toBe(200)
+    expect(splash[1].image).toBe('./assets/images/splash-icon.png')
+    expect(readFileSync(join(root, 'assets/images/splash-icon.png')).length).toBeGreaterThan(0)
     expect(existsSync(join(root, splash[1].image as string))).toBe(true)
   })
 
