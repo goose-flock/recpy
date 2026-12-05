@@ -14,7 +14,7 @@
  *  - never volume to mass for a liquid, never mass to volume, a food without a density stays as written.
  *  - `from` carries the written amount ("from 600 g") whenever the unit system changed.
  */
-import { formatQuantity, VULGAR } from '../../lib/fractions'
+import { formatQuantityPretty } from '../../lib/fractions'
 import { friendlyMass, friendlyVolume, unitById, unitLabel, type UnitSystem } from '../../lib/units'
 import { findFood } from '../../lib/foods'
 import { normalizeItemKey } from '../../lib/item'
@@ -47,13 +47,8 @@ export interface DisplayAmount {
   from: string | null
 }
 
-const INV_VULGAR: Record<string, string> = Object.fromEntries(Object.entries(VULGAR).map(([glyph, frac]) => [frac, glyph]))
-
 /** `1 1/3` → `1⅓`, `3/4` → `¾`. Numbers with no vulgar glyph stay as digits. */
-export function formatAmountNumber(q: number): string {
-  const s = formatQuantity(q)
-  return s.replace(/(\d+) (\d+\/\d+)/, (_m, w: string, f: string) => (INV_VULGAR[f] ? `${w}${INV_VULGAR[f]}` : `${w} ${f}`)).replace(/^(\d+\/\d+)$/, (_m, f: string) => INV_VULGAR[f] ?? f)
-}
+export const formatAmountNumber = formatQuantityPretty
 
 function numberText(a: number, b: number | null): string {
   return b !== null && b > a ? `${formatAmountNumber(a)}–${formatAmountNumber(b)}` : formatAmountNumber(a)

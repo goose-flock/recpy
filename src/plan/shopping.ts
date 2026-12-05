@@ -10,7 +10,7 @@
  */
 import { aisleFor, findFood, isStaple, AISLE_ORDER, type Aisle } from '../lib/foods'
 import { toGrams, fromGrams } from '../lib/bridge'
-import { formatQuantity } from '../lib/fractions'
+import { formatQuantityPretty } from '../lib/fractions'
 import { friendlyMass, friendlyVolume, unitById, unitLabel, type UnitSystem } from '../lib/units'
 
 export interface PlannedIngredient {
@@ -134,7 +134,7 @@ function niceCeil(unit: string, q: number, system: UnitSystem): number {
 
 export function displayAmount(quantity: number | null, unit: string | null): string {
   if (quantity === null) return ''
-  const q = formatQuantity(quantity)
+  const q = formatQuantityPretty(quantity)
   const label = unitLabel(unit, quantity)
   return label ? `${q} ${label}` : q
 }

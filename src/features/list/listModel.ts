@@ -3,7 +3,7 @@
 
 /** The shopping list's rows, sections, counts, share text and the Pantri choice. Pure. */
 import { AISLE_ORDER } from '../../lib/foods'
-import { formatQuantity } from '../../lib/fractions'
+import { formatQuantityPretty } from '../../lib/fractions'
 import { unitLabel } from '../../lib/units'
 import type { SavedListItem } from '../../data/repo/shopping'
 import { lineText } from '../week/shareText'
@@ -38,7 +38,7 @@ export const tickedCount = (items: readonly SavedListItem[]): number => items.fi
 /** The amount at the right of a row: figure and unit apart, so the figure can be drawn big. Empty for a line with no amount. */
 export function amountParts(it: Pick<SavedListItem, 'quantity' | 'unit'>): { value: string; unit: string } | null {
   if (it.quantity === null) return null
-  return { value: formatQuantity(it.quantity), unit: unitLabel(it.unit, it.quantity) }
+  return { value: formatQuantityPretty(it.quantity), unit: unitLabel(it.unit, it.quantity) }
 }
 
 /** "For Sun and Mon", "For 3 dinners". */

@@ -66,3 +66,12 @@ export function formatQuantity(q: number): string {
   }
   return String(Math.round(q * 100) / 100)
 }
+
+const INV_VULGAR: Record<string, string> = Object.fromEntries(Object.entries(VULGAR).map(([glyph, frac]) => [frac, glyph]))
+
+/** The quantity as printed on a shopping list or recipe: `1 1/2` -> `1½`, `3/4` -> `¾`. A fraction with no glyph keeps its digits. */
+export function formatQuantityPretty(q: number): string {
+  return formatQuantity(q)
+    .replace(/(\d+) (\d+\/\d+)/, (_m, w: string, f: string) => (INV_VULGAR[f] ? `${w}${INV_VULGAR[f]}` : `${w} ${f}`))
+    .replace(/^(\d+\/\d+)$/, (_m, f: string) => INV_VULGAR[f] ?? f)
+}
