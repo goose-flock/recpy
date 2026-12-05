@@ -105,6 +105,14 @@ describe('preparation words are notes, not the name', () => {
     expect(cleanIngredientName(raw).name).toBe(name)
     expect(cleanIngredientName(raw).prep).toBeTruthy()
   })
+  it('"ground cloves" is the spice, not a count of cloves', () => {
+    expect(cleanIngredientName('ground cloves')).toMatchObject({ name: 'ground cloves', unit: null })
+    expect(parseIngredientLine('1 tsp ground cloves')).toMatchObject({ item: 'ground cloves', unit: 'tsp' })
+    expect(parseIngredientLine('1/2 tsp whole cloves').item).toBe('whole cloves')
+    const p = project(['1 tsp ground cloves'])
+    expect(p.items[0]).toMatchObject({ name: 'Ground cloves', aisle: 'Pantry', shelf: 'spices' })
+    expect(aisleFor('ground sausage').aisle).toBe('Meat & Seafood')
+  })
   it('leaves real names alone', () => {
     expect(cleanIngredientName('crushed tomatoes').name).toBe('crushed tomatoes')
     expect(cleanIngredientName('sliced bread').name).toBe('sliced bread')

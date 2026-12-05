@@ -15,6 +15,8 @@ const PREP = new Set([
   'rinsed', 'drained', 'melted', 'softened', 'sifted', 'beaten', 'mashed', 'torn',
 ])
 const GLUE = new Set(['and', '&', 'or', 'to', 'serve', 'serving', 'for'])
+/** In front of "cloves" these make it the spice ("ground cloves"), not a count of garlic. */
+const SPICE_FORM = new Set(['ground', 'whole', 'dried', 'powdered'])
 const COUNT_WORDS = new Set(['clove', 'cloves', 'head', 'heads', 'stalk', 'stalks', 'sprig', 'sprigs', 'bunch', 'bunches'])
 
 export interface CleanName {
@@ -57,7 +59,7 @@ export function cleanIngredientName(item: string, opts: { keepSize?: boolean } =
       unit = lookupUnit(first)?.id ?? null
       words = words.slice(1)
       if (words[0]?.toLowerCase() === 'of' && words.length > 1) words = words.slice(1)
-    } else if (COUNT_WORDS.has(last) && words.length === 2) {
+    } else if (COUNT_WORDS.has(last) && words.length === 2 && !SPICE_FORM.has(first)) {
       unit = lookupUnit(last)?.id ?? null
       words = words.slice(0, -1)
     }

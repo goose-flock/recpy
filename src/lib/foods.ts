@@ -268,7 +268,7 @@ const KEYWORD_AISLES: Array<[RegExp, Aisle, string?]> = [
 
 const PRESERVED_RE = /\b(canned|tinned|jarred|bottled|pickled|(?:can|tin|jar) of)\b/i
 const DRIED_RE = /\b(dried|dehydrated|ground|powdered)\b/i
-const GROUND_MEAT_RE = /\b(ground|minced)\s+(beef|pork|lamb|turkey|chicken|veal|meat|bison|venison)\b/i
+const GROUND_MEAT_RE = /\b(ground|minced)\s+(beef|pork|lamb|turkey|chicken|veal|meat|bison|venison|sausages?|steak)\b/i
 const SPICY_RE = /\b(cumin|coriander|cilantro|basil|oregano|thyme|rosemary|sage|parsley|dill|mint|tarragon|chives|marjoram|paprika|cinnamon|ginger|garlic|onion|chil+i|chile|pepper|turmeric|nutmeg|cloves?|cardamom|mustard|fennel|cayenne|saffron|herbs?|spices?|masala|allspice|bay)\b/i
 
 export interface AisleInfo {
