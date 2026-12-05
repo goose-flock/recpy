@@ -14,7 +14,7 @@
  */
 import type { Repos } from '../../data/repo'
 import { isStoredImage } from './images'
-import type { Files } from './types'
+import type { Files, PickedPhoto } from './types'
 
 export interface OwnPhoto {
   recipeId: string
@@ -47,4 +47,27 @@ export async function undoOwnPhoto(repos: Repos, photo: OwnPhoto, files: Files):
 
 export async function commitOwnPhoto(photo: OwnPhoto, files: Files): Promise<void> {
   if (photo.previousUri && photo.previousUri !== photo.uri && isStoredImage(photo.previousUri)) await files.removeImage(photo.previousUri)
+}
+
+/** What Add and Edit's Photo field did: nothing, picked one from the phone, or removed the current one. */
+export type PhotoChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'set'; photo: PickedPhoto }
+
+/** Apply the Photo field to a saved recipe. Never throws: a recipe without a picture is fine. */
+export async function applyPhotoChange(repos: Repos, recipeId: string, change: PhotoChange, files: Files): Promise<void> {
+  if (change.kind === 'keep') return
+  try {
+    const recipe = await repos.recipes.get(recipeId)
+    if (!recipe) return
+    const previous = recipe.imageUrl || null
+    let next = NO_PICTURE
+    if (change.kind === 'set') {
+      const uri = await files.saveOwnPhoto(recipeId, change.photo)
+      if (!uri) return
+      next = uri
+    }
+    await repos.recipes.update(recipeId, { imageUrl: next })
+    if (previous && previous !== next && isStoredImage(previous)) await files.removeImage(previous)
+  } catch {
+    // keep the recipe as it was
+  }
 }

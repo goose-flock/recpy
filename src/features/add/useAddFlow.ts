@@ -61,7 +61,9 @@ export function useAddFlow() {
     if (!r) return null
     dispatch({ type: 'save' })
     try {
-      const { summary } = await saveImported(repos, files, [r], r.warnings)
+      const { summary, imagesDone } = await saveImported(repos, files, [r], r.warnings)
+      // give the page photo a moment, so the recipe opens with it
+      await Promise.race([imagesDone, new Promise((res) => setTimeout(res, 4000))])
       const id = summary.recipeIds[0] ?? null
       if (id) dispatch({ type: 'saved', recipeId: id })
       else dispatch({ type: 'save-failed' })

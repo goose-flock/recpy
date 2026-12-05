@@ -7,10 +7,14 @@
  */
 import type { Repos } from '../../data/repo'
 import { files } from './files'
-import { attachOwnPhoto as attach, commitOwnPhoto as commit, undoOwnPhoto as undo, type OwnPhoto } from './ownPhotoCore'
+import { applyPhotoChange, attachOwnPhoto as attach, commitOwnPhoto as commit, undoOwnPhoto as undo, type OwnPhoto, type PhotoChange } from './ownPhotoCore'
+import type { PickedPhoto } from './types'
 
-export type { OwnPhoto }
+export type { OwnPhoto, PhotoChange, PickedPhoto }
 
 export const attachOwnPhoto = (repos: Repos, recipeId: string): Promise<OwnPhoto | null> => attach(repos, recipeId, files)
 export const undoOwnPhoto = (repos: Repos, photo: OwnPhoto): Promise<void> => undo(repos, photo, files)
 export const commitOwnPhoto = (photo: OwnPhoto): Promise<void> => commit(photo, files)
+
+export const pickPhoto = (): Promise<PickedPhoto | null> => files.pickPhoto()
+export const applyPhoto = (repos: Repos, recipeId: string, change: PhotoChange): Promise<void> => applyPhotoChange(repos, recipeId, change, files)
