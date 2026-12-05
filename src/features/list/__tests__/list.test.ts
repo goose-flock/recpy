@@ -96,6 +96,23 @@ describe('the shopping list', () => {
     expect(less.items.find((i) => i.itemKey === 'flour')).toBeUndefined()
   })
 
+  it('brings a cleared merged line (no single amount) back when its amounts change', async () => {
+    const { repos, plan } = await world()
+    const lonely = await repos.recipes.create({ title: 'Salad', servings: 2, ingredients: [{ line: '1 cup mystery grain' }], steps: [{ text: 'x' }] })
+    const other = await repos.recipes.create({ title: 'Pilaf', servings: 2, ingredients: [{ line: '200 g mystery grain' }], steps: [{ text: 'x' }] })
+    await repos.plans.setEntry(plan.id, { day: '2026-11-23', recipeId: lonely.id, servings: 2, locked: true })
+    await repos.plans.setEntry(plan.id, { day: '2026-11-24', recipeId: other.id, servings: 2, locked: true })
+    const days = [...DAYS, '2026-11-23', '2026-11-24']
+    const list = (await open(repos, days))!
+    const grain = list.items.find((i) => /mystery grain/i.test(i.name))!
+    expect(grain.quantity).toBeNull()
+    await repos.shopping.setChecked(grain.id, true)
+    await repos.shopping.clearChecked(list.id)
+    expect((await open(repos, days))!.items.find((i) => /mystery grain/i.test(i.name))).toBeUndefined()
+    await repos.plans.setEntry(plan.id, { day: '2026-11-25', recipeId: other.id, servings: 2, locked: true })
+    expect((await open(repos, [...days, '2026-11-25']))!.items.find((i) => /mystery grain/i.test(i.name))).toBeDefined()
+  })
+
   it('groups by aisle in store order and shares only what is still to buy', async () => {
     const { repos } = await world()
     const list = (await open(repos))!

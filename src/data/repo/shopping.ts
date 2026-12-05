@@ -32,15 +32,14 @@ export interface SavedList {
   items: SavedListItem[]
 }
 
-/** What a cleared line is remembered by: its amount at the time, so a larger need brings it back. */
-const clearedMark = (it: { quantity: number | null; unit: string | null }): string => `cleared:${it.quantity ?? ''}|${it.unit ?? ''}`
+/** What a cleared line is remembered by: its amount at the time (a line with no amount: its name, which carries the amounts of a merged line). */
+const clearedMark = (it: { quantity: number | null; unit: string | null; name: string }): string => `cleared:${it.quantity ?? ''}|${it.unit ?? ''}|${it.quantity === null ? it.name : ''}`
 
 /** True when a cleared mark still covers the line: the same unit and no more than was cleared (less is needed once a dinner is cooked, and it was already bought). */
-function coveredByMark(mark: string, it: { quantity: number | null; unit: string | null }): boolean {
-  const sep = mark.indexOf('|')
-  const q = mark.slice('cleared:'.length, sep)
-  if ((mark.slice(sep + 1) || null) !== it.unit) return false
-  if (q === '') return it.quantity === null
+function coveredByMark(mark: string, it: { quantity: number | null; unit: string | null; name: string }): boolean {
+  const [q, unit, name] = [mark.slice('cleared:'.length, mark.indexOf('|')), mark.split('|')[1], mark.split('|').slice(2).join('|')]
+  if ((unit || null) !== it.unit) return false
+  if (q === '') return it.quantity === null && name === it.name
   return it.quantity !== null && it.quantity <= Number(q) + 1e-9
 }
 
