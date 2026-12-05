@@ -194,7 +194,7 @@ export function RecipeScreen() {
           <Segmented options={UNITS_OPTIONS} value={mode} onChange={chooseMode} accessibilityLabel="Units" />
           {anyApprox(rows) ? (
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Label tone="ink3">≈ by density</Label>
+              <Label tone="ink3">≈ approx. converted</Label>
             </View>
           ) : null}
         </View>

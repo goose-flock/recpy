@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Text, View, useColorScheme } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import { fontFamily, paper } from '@goose/tokens';
 import { SharedText, type SharedItem } from '@/features/add/sharedText';
 import { resumeTimers } from '@/features/timers/resume';
 import { routes } from '@/features/shared/nav';
+import { getSettingsSnapshot, subscribeSettings } from '@/features/shared/settingsStore';
 import { DataProvider, bootstrapData, useRepos, type AppData } from './_db';
 
 // A link straight into a recipe or Cook still has Tonight underneath, so Back goes somewhere.
@@ -44,6 +45,12 @@ function useTimerResume() {
     });
     return () => sub.remove();
   }, [repos]);
+}
+
+/** The one theme provider for every route, following the Look setting (live: a change in You repaints at once). */
+function Themed({ children }: { children: ReactNode }) {
+  const settings = useSyncExternalStore(subscribeSettings, getSettingsSnapshot);
+  return <ThemeProvider mode="theme" look={settings.look}>{children}</ThemeProvider>;
 }
 
 function Wiring() {
@@ -100,10 +107,11 @@ export default function Layout() {
         <DataProvider value={data}>
           <Wiring />
           {/* One phone-theme provider for every route: components that call useTheme() above their own Screen get the phone's palette, not the kit's dark fallback. */}
-          <ThemeProvider mode="theme">
+          <Themed>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ground } }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="week" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: 'transparent' } }} />
+              <Stack.Screen name="list" />
               <Stack.Screen name="recipe/[id]" />
               <Stack.Screen name="recipe/edit" />
               <Stack.Screen name="add/index" />
@@ -114,7 +122,7 @@ export default function Layout() {
               <Stack.Screen name="cook/[recipeId]" options={{ contentStyle: { backgroundColor: '#000' } }} />
               <Stack.Screen name="cook/finish" options={{ gestureEnabled: false, contentStyle: { backgroundColor: '#000' } }} />
             </Stack>
-          </ThemeProvider>
+          </Themed>
         </DataProvider>
       </GestureHandlerRootView>
     </AppProvider>

@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
-/** Recipes: recently cooked, an A–Z list with a letter column, search at the thumb, one add slab. */
+/** Recipes: photo cards two to a row (type-only covers for recipes without a photo), search at the thumb, one add slab. A search and the largest text size use rows. */
 import { useCallback, useState } from 'react'
-import { FlatList, Pressable, TextInput, View } from 'react-native'
+import { FlatList, Pressable, TextInput, useWindowDimensions, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { Body, Label, Pill, Screen, Slab, useTheme } from '@goose/ui-native'
-import { fontFamily } from '@goose/tokens'
+import { fontFamily, gutter } from '@goose/tokens'
+import { now as nowMs } from '../shared/clock'
 import { readClipboardText } from '../shared/clipboard'
 import { routes } from '../shared/nav'
 import { RecipeRow } from '../shared/RecipeRow'
 import { KeyboardAvoid } from './KeyboardAvoid'
 import { letterOf, minutesLabel, withLetters } from './recentlyCooked'
+import { libraryLayout } from './cardModel'
+import { RecipeCard } from './RecipeCard'
 import { useRecipesList, type RecipeFilter } from './useRecipesList'
 import { DishTitle } from '@/features/cook/ui'
 
@@ -45,7 +48,13 @@ export function RecipesScreen() {
     router.push(text.trim() ? routes.add({ text }) : routes.add())
   }
 
+  const { width, fontScale } = useWindowDimensions()
+  const layout = libraryLayout({ searching, fontScale })
+  const grid = layout === 'grid'
   const indexed = withLetters(list.rows)
+  const now = nowMs()
+  const gap = 12
+  const cardSize = Math.floor((width - 2 * gutter - gap) / 2)
 
   const header = (
     <View>
@@ -61,20 +70,10 @@ export function RecipesScreen() {
           </Body>
         </View>
       ) : null}
-      {!empty && !searching && list.recent.length > 0 ? (
-        <View style={{ marginTop: 8, marginBottom: 24 }}>
-          <Label tone="ink3" style={{ marginBottom: 8 }}>
-            Recently cooked
-          </Label>
-          {list.recent.map((r) => (
-            <RecipeRow key={r.recipe.id} recipe={r.recipe} detail={r.label} onPress={() => router.push(routes.recipe(r.recipe.id))} />
-          ))}
-        </View>
-      ) : null}
       {!empty ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Label tone="ink3">{searching ? 'Results' : 'A–Z'}</Label>
+            <Label tone="ink3">{searching ? 'Results' : list.filter === 'all' ? 'A–Z' : (FILTERS.find((f) => f.value === list.filter)?.label ?? '')}</Label>
             {!searching ? <Label tone="ink3">{list.filter === 'all' && list.total !== null ? String(list.total) : `${list.rows.length}${list.hasMore ? '+' : ''}`}</Label> : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -127,7 +126,14 @@ export function RecipesScreen() {
     <KeyboardAvoid>
       <Screen scroll={false} footer={footer}>
         <FlatList
+          key={layout}
           data={indexed}
+          numColumns={grid ? 2 : 1}
+          columnWrapperStyle={grid ? { gap, marginBottom: 20 } : undefined}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews
           keyExtractor={(x) => x.item.id}
           ListHeaderComponent={header}
           ListEmptyComponent={
@@ -138,9 +144,13 @@ export function RecipesScreen() {
               </View>
             ) : undefined
           }
-          renderItem={({ item: x }) => (
+          renderItem={({ item: x }) =>
+            grid ? (
+              <RecipeCard recipe={x.item} size={cardSize} now={now} onPress={() => router.push(routes.recipe(x.item.id))} />
+            ) : (
             <RecipeRow recipe={x.item} index={x.index} detail={minutesLabel(x.item) ?? undefined} favorite={x.item.favorite} onPress={() => router.push(routes.recipe(x.item.id))} />
-          )}
+            )
+          }
           onEndReached={() => void list.more()}
           onEndReachedThreshold={0.6}
           keyboardShouldPersistTaps="handled"

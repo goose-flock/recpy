@@ -10,7 +10,7 @@
  */
 import { buildActionApply, type ActionApplyEvent, type PantriAddItemsInput, type PantriItem, validateActionApply, validatePantriAddItems, PANTRI_MAX_ITEMS, fitsEvent } from '@goose/flock-events'
 import { weekDayMonth } from '../features/week/weekModel'
-import type { ShoppingProjection } from '../plan/shopping'
+import type { ShoppingLine } from '../plan/shopping'
 import { pantriAisle } from './aisles'
 
 export type PantriBuild =
@@ -50,7 +50,10 @@ export function mapUnit(qty: number | null, unit: string | null): { qty: number 
   return { qty, unit: null, note: qty === null ? unit : `${round3(qty)} ${unit}` }
 }
 
-export function buildPantriAddItems(o: { projection: ShoppingProjection; planId: string; weekStart: string; issuedAt: number }): PantriBuild {
+/** What Pantri needs from a list line: a projected line has all of it, and so does a saved list row once it is turned into one. */
+export type PantriLine = Pick<ShoppingLine, 'name' | 'quantity' | 'unit' | 'aisle' | 'shelf' | 'notes' | 'approximate' | 'optional'>
+
+export function buildPantriAddItems(o: { projection: { items: readonly PantriLine[] }; planId: string; weekStart: string; issuedAt: number }): PantriBuild {
   const lines = o.projection.items
   if (lines.length === 0) return { ok: false, reason: 'empty', skipped: 0 }
   if (lines.length > PANTRI_MAX_ITEMS) return { ok: false, reason: 'too-many', skipped: 0 }

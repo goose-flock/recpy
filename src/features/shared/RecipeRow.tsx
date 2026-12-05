@@ -26,7 +26,7 @@ export function RecipeRow({ recipe, index, detail, favorite, onPress }: RecipeRo
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[recipe.title, favorite ? 'favourite' : null, detail ? (az ? `${detail} minutes` : detail) : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[recipe.title, favorite ? 'favourite' : null, az ? (detail ? `${detail} minutes` : 'no time set') : detail || null].filter(Boolean).join(', ')}
       onPress={onPress}
       style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: palette.hair2, paddingVertical: 6 }}
     >
@@ -39,7 +39,12 @@ export function RecipeRow({ recipe, index, detail, favorite, onPress }: RecipeRo
         </Body>
         {favorite ? <Egg state="done" size={12} label={null} /> : null}
       </View>
-      {detail ? az ? <Figure size="list" value={detail} color={palette.ink2} /> : <Body tone="ink2">{detail}</Body> : null}
+      {az ? (
+        <View style={{ alignItems: 'flex-end' }}>
+          <Figure size="list" value={detail || '—'} color={palette.ink2} />
+          {detail ? <Label tone="ink3">Min</Label> : null}
+        </View>
+      ) : detail ? <Body tone="ink2">{detail}</Body> : null}
     </Pressable>
   )
 }

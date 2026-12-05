@@ -32,6 +32,17 @@ export interface SavedList {
   items: SavedListItem[]
 }
 
+/** What a cleared line is remembered by: its amount at the time (a line with no amount: its name, which carries the amounts of a merged line). */
+const clearedMark = (it: { quantity: number | null; unit: string | null; name: string }): string => `cleared:${it.quantity ?? ''}|${it.unit ?? ''}|${it.quantity === null ? it.name : ''}`
+
+/** True when a cleared mark still covers the line: the same unit and no more than was cleared (less is needed once a dinner is cooked, and it was already bought). */
+function coveredByMark(mark: string, it: { quantity: number | null; unit: string | null; name: string }): boolean {
+  const [q, unit, name] = [mark.slice('cleared:'.length, mark.indexOf('|')), mark.split('|')[1], mark.split('|').slice(2).join('|')]
+  if ((unit || null) !== it.unit) return false
+  if (q === '') return it.quantity === null && name === it.name
+  return it.quantity !== null && it.quantity <= Number(q) + 1e-9
+}
+
 const itemOf = (r: Record<string, unknown>): SavedListItem => ({
   id: r.id as string,
   lineKey: r.line_key as string,
@@ -76,6 +87,7 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
       await ctx.db.transaction(async () => {
         const checked = new Map<string, boolean>()
         const ids = new Map<string, string>()
+        const cleared = new Map<string, string[]>()
         if (existing) {
           listId = existing.id
           const old = await db.all('SELECT id, line_key, checked FROM shopping_list_item WHERE list_id=? AND deleted=0', [listId])
@@ -83,7 +95,11 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
             checked.set(o.line_key as string, bool(o.checked))
             ids.set(o.line_key as string, o.id as string)
           }
-          await softDelete(ctx, 'shopping_list_item', 'list_id=?', [listId])
+          // by-hand lines stay: they belong to the person, not to the plan
+          await softDelete(ctx, 'shopping_list_item', "list_id=? AND line_key NOT LIKE 'manual:%'", [listId])
+          for (const c of await db.all("SELECT line_key, note FROM shopping_list_item WHERE list_id=? AND deleted=1 AND note LIKE 'cleared:%'", [listId])) {
+            cleared.set(c.line_key as string, [...(cleared.get(c.line_key as string) ?? []), c.note as string])
+          }
           const cur = await db.get('SELECT * FROM shopping_list WHERE id=?', [listId])
           await upsert(ctx, 'shopping_list', {
             id: listId, plan_id: input.planId ?? null, name: input.name, created_at: cur!.created_at as number,
@@ -97,6 +113,8 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
         }
         let pos = 0
         for (const it of projection.items) {
+          // a line the person cleared stays cleared until more of it is needed than they had cleared
+          if (cleared.get(it.lineKey)?.some((m) => coveredByMark(m, it))) continue
           await insertItem(listId, it, pos++, checked.get(it.lineKey) ?? false, ids.get(it.lineKey))
         }
       })
@@ -112,7 +130,21 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
       await db.run('UPDATE shopping_list_item SET checked=?, updated_at=? WHERE id=? AND deleted=0', [checked ? 1 : 0, ctx.now(), itemId])
     },
 
-    /** Add something by hand ("kitchen roll"): kept on regenerate only if the user re-adds it. */
+    /**
+     * Take the ticked lines off the list. A line from the plan is remembered as cleared, so regenerating the list does not
+     * bring it back unless more of it is needed; a line added by hand is simply removed. Returns how many went.
+     */
+    async clearChecked(listId: string): Promise<number> {
+      const rows = await db.all('SELECT * FROM shopping_list_item WHERE list_id=? AND checked=1 AND deleted=0', [listId])
+      for (const r of rows) {
+        const it = itemOf(r)
+        if (it.lineKey.startsWith('manual:')) await softDelete(ctx, 'shopping_list_item', 'id=?', [it.id])
+        else await db.run('UPDATE shopping_list_item SET deleted=1, note=?, updated_at=? WHERE id=?', [clearedMark(it), ctx.now(), it.id])
+      }
+      return rows.length
+    },
+
+    /** Add something by hand ("kitchen roll"): it stays when the list is regenerated from the plan. */
     async addManual(listId: string, name: string, aisle = 'Other'): Promise<SavedListItem> {
       const id = newId('si')
       const pos = ((await db.get<{ n: number }>('SELECT coalesce(max(position),-1)+1 AS n FROM shopping_list_item WHERE list_id=?', [listId]))?.n) ?? 0

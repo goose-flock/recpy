@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
-/** The Recipes tab's data: pages of the A–Z list, the recently cooked rows, search and the filter. */
+/** The Recipes tab's data: pages of the A–Z list, search and the filter. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { useRepos } from '../../app/_db'
 import type { RecipeSummary } from '../../data/types'
-import { recentlyCooked, type RecentRow } from './recentlyCooked'
 
 export type RecipeFilter = 'all' | 'favourites' | 'under30'
 
@@ -19,7 +18,6 @@ export function useRecipesList() {
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<RecipeSummary[]>([])
   const [total, setTotal] = useState<number | null>(null)
-  const [recent, setRecent] = useState<RecentRow[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const seq = useRef(0)
@@ -45,12 +43,11 @@ export function useRecipesList() {
   const reload = useCallback(async () => {
     const mine = ++seq.current
     try {
-      const [first, count, cooked] = await Promise.all([repos.recipes.list(q(0)), repos.recipes.count(), repos.recipes.list({ order: 'cooked', limit: 12 })])
+      const [first, count] = await Promise.all([repos.recipes.list(q(0)), repos.recipes.count()])
       if (mine !== seq.current) return
       setRows(first)
       setHasMore(first.length === PAGE)
       setTotal(count)
-      setRecent(recentlyCooked(cooked, Date.now()))
       setError(null)
     } catch (e) {
       if (mine === seq.current) setError(e instanceof Error ? e.message : String(e))
@@ -77,5 +74,5 @@ export function useRecipesList() {
     }, [reload]),
   )
 
-  return { filter, setFilter, query, setQuery, search, rows, total, recent, hasMore, more, reload, error }
+  return { filter, setFilter, query, setQuery, search, rows, total, hasMore, more, reload, error }
 }

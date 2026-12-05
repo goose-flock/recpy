@@ -94,8 +94,8 @@ function MenuPages(p: MenuProps) {
           <SheetRow label="All steps" onPress={() => setPage('steps')} />
           {p.canSkip ? <SheetRow label="Skip this step" onPress={p.onSkip} /> : null}
           <SheetRow label="Add a timer" onPress={() => setPage('timer')} />
-          <SheetRow label="Leave cooking" onPress={p.onLeave} />
-          <SheetRow label="Stop cooking" tone="ink2" onPress={p.onStop} />
+          <SheetRow label="Leave cooking" onPress={p.onLeave} detail={<Body size="secondary" tone="ink3">Timers keep running</Body>} />
+          <SheetRow label="Stop cooking" tone="ink2" onPress={p.onStop} detail={<Body size="secondary" tone="ink3">Ends it, stops timers</Body>} />
         </View>
       ) : null}
 

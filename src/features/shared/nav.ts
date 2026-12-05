@@ -13,6 +13,7 @@ export type EditParams = { id?: string; draft?: '1' }
 export type AddParams = { url?: string; text?: string }
 export type PageParams = { url: string }
 export type CookParams = { recipeId: string; entry?: string; servings?: string; units?: UnitsMode }
+export type ListParams = { weekStart: string; days: string }
 export type FinishParams = { session: string }
 
 function withQuery(path: string, query: Record<string, string | number | undefined | null>): Href {
@@ -30,6 +31,7 @@ export const routes = {
   you: (): Href => '/you' as Href,
   appIcon: (): Href => '/app-icon' as Href,
   week: (): Href => '/week' as Href,
+  list: (weekStart: string, days: readonly string[]): Href => withQuery('/list', { weekStart, days: days.join(',') }),
   recipe: (id: string, opts: { units?: UnitsMode } = {}): Href => withQuery(`/recipe/${encodeURIComponent(id)}`, { units: opts.units }),
   edit: (opts: { id?: string; draft?: boolean } = {}): Href => withQuery('/recipe/edit', { id: opts.id, draft: opts.draft ? '1' : undefined }),
   add: (opts: { url?: string; text?: string } = {}): Href => withQuery('/add', { url: opts.url, text: opts.text }),

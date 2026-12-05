@@ -22,6 +22,7 @@ import { clear as clearUnits } from '../shared/unitsChoice'
 import { useSettings } from '../shared/useSettings'
 import { draft } from '../add/draft'
 import { KeyboardAvoid } from '../recipes/KeyboardAvoid'
+import { LOOKS } from '../../lib/look'
 import { iconLabel } from './iconSets'
 import { resetAll } from './resetAll'
 import { addChip, DIETS, removeChip } from './chips'
@@ -158,11 +159,11 @@ export function YouScreen() {
         <SwitchRow label="Leave staples off the list" hint="Salt, water, cooking oil" value={settings.assumeStaples} onChange={(v) => void save({ assumeStaples: v })} />
       </Section>
 
-      {isIconSwitchingSupported ? (
-        <Section title="Appearance">
-          <LinkRow title="App icon" value={iconLabel(icon)} onPress={() => router.push(routes.appIcon())} />
-        </Section>
-      ) : null}
+      <Section title="Look">
+        <Segmented options={LOOKS} value={settings.look} onChange={(v) => void save({ look: v })} accessibilityLabel="Look" />
+        <Body size="secondary" tone="ink3" style={{ marginTop: 12, marginBottom: 8 }}>Cooking stays black whatever you pick.</Body>
+        {isIconSwitchingSupported ? <LinkRow title="App icon" value={iconLabel(icon)} onPress={() => router.push(routes.appIcon())} /> : null}
+      </Section>
 
       <Section title="Cooking">
         <SwitchRow label="Keep the screen on" value={settings.keepAwake} onChange={(v) => void save({ keepAwake: v })} />
@@ -180,7 +181,7 @@ export function YouScreen() {
       </Section>
 
       <View style={{ marginTop: 32 }}>
-        <FlockAbout app="recpy" version={version} />
+        <FlockAbout app="recpy" version={version} hasAccount={false} />
       </View>
     </Screen>
   )

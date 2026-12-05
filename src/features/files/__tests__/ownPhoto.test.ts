@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { PANCAKES, setup } from '../../../data/__tests__/helpers'
-import { attachOwnPhoto, commitOwnPhoto, undoOwnPhoto } from '../ownPhotoCore'
+import { applyPhotoChange, attachOwnPhoto, commitOwnPhoto, undoOwnPhoto } from '../ownPhotoCore'
 import { imageFileName } from '../images'
 import type { Files, PickedPhoto } from '../types'
 
@@ -101,3 +101,29 @@ describe('ownPhoto', () => {
 })
 
 const rec0 = 'rc_old'
+
+describe('applyPhotoChange', () => {
+  it('sets a picked photo and drops the imported file it replaces', async () => {
+    const { repos } = await setup()
+    const rec = await repos.recipes.create(PANCAKES)
+    const old = `${DIR}${rec.id}.jpg`
+    await repos.recipes.update(rec.id, { imageUrl: old })
+    const { files, removed } = fakeFiles()
+    await applyPhotoChange(repos, rec.id, { kind: 'set', photo: { uri: 'file:///cache/x.jpg', mimeType: 'image/jpeg' } }, files)
+    expect((await repos.recipes.get(rec.id))!.imageUrl).toBe(`${DIR}${rec.id}-own.jpg`)
+    expect(removed).toEqual([old])
+  })
+
+  it('removes the picture, and keep changes nothing', async () => {
+    const { repos } = await setup()
+    const rec = await repos.recipes.create(PANCAKES)
+    const own = `${DIR}${rec.id}-own.jpg`
+    await repos.recipes.update(rec.id, { imageUrl: own })
+    const { files, removed } = fakeFiles()
+    await applyPhotoChange(repos, rec.id, { kind: 'keep' }, files)
+    expect((await repos.recipes.get(rec.id))!.imageUrl).toBe(own)
+    await applyPhotoChange(repos, rec.id, { kind: 'remove' }, files)
+    expect((await repos.recipes.get(rec.id))!.imageUrl).toBeFalsy()
+    expect(removed).toEqual([own])
+  })
+})

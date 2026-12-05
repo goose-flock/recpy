@@ -13,6 +13,7 @@ import { MULTI_WORD_UNITS, lookupUnit, toBase, unitById } from '../lib/units'
 import { decodeEntities, collapse } from '../lib/text'
 import { normalizeItemKey } from '../lib/item'
 import { findFood } from '../lib/foods'
+import { cleanIngredientName } from '../lib/ingredientName'
 
 export interface Measure {
   quantity: number
@@ -186,6 +187,13 @@ function splitTopLevelComma(s: string): [string, string | null] {
 function isPrepish(t: string): boolean {
   if (/^(?:\w+ly\s+)?[a-z]+ed(?:\s+(?:and|&)\s+[a-z]+ed)?$/i.test(t)) return true
   return new RegExp(`\\b(${PREP_WORDS.join('|')}|toasted|roasted|smoked|cut|into|diced|ground|cooked|trimmed|removed|stems?|skin|bone|room temperature|at room temp|cold|warm|rinse|washed|ripe|fresh)\\b`, 'i').test(t)
+}
+
+/** A note or prep phrase without stray brackets and empty comma slots ("), , minced" -> "minced"). */
+function cleanNoteText(t: string): string {
+  let s = t
+  if ((s.match(/\(/g) ?? []).length !== (s.match(/\)/g) ?? []).length) s = s.replace(/[()]/g, ' ')
+  return s.split(/\s*[,;]\s*/).map((p) => collapse(p)).filter((p) => /[\p{L}\p{N}]/u.test(p)).join(', ')
 }
 
 const emptyResult = (raw: string): ParsedIngredient => ({
@@ -402,6 +410,23 @@ export function parseIngredientLine(rawInput: string): ParsedIngredient {
     prep = prep ? `${prep}, ${cut[2]}` : cut[2]
   }
   head = head.replace(/^(?:of|the)\s+/i, '').replace(/[.:]+$/, '').trim()
+
+  // stray brackets and commas, size words and trailing prep words ("red chilli deseeded and finely chopped") leave the name
+  const tidy = cleanIngredientName(head, { keepSize: true })
+  if (tidy.name) {
+    head = tidy.name
+    if (tidy.prep) prep = prep ? `${tidy.prep}, ${prep}` : tidy.prep
+    // "medium cloves garlic": the count word is the unit
+    if (tidy.unit && !unitTaken && out.quantity !== null) {
+      out.unit = tidy.unit
+      unitTaken = true
+    }
+  }
+  prep = prep ? cleanNoteText(prep) || null : null
+  for (let i = notes.length - 1; i >= 0; i--) {
+    notes[i] = cleanNoteText(notes[i])
+    if (!notes[i]) notes.splice(i, 1)
+  }
 
   // "3 garlic cloves", "2 celery sticks", "4 salmon fillets": the unit trails the name
   if (!unitTaken && out.quantity !== null) {

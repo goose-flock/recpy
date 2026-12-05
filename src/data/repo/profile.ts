@@ -6,8 +6,14 @@ import { type Ctx, type RepoOptions, fromJson, makeCtx, nn, toJson, upsert } fro
 import { DEFAULT_SETTINGS, type Profile, type Settings } from '../types'
 import { normalizeItemKey } from '../../lib/item'
 import type { Aisle } from '../../lib/foods'
+import { LOOK_KEY, parseLook } from '../../lib/look'
 
 const PROFILE_ID = 'me'
+
+/** Settings whose stored key is not their field name: the Look is shared by every Flock app, so its key says so. */
+export const SETTING_IDS: Partial<Record<keyof Settings, string>> = { look: LOOK_KEY }
+const idOf = (k: string): string => SETTING_IDS[k as keyof Settings] ?? k
+const FIELD_OF = new Map(Object.keys(DEFAULT_SETTINGS).map((k) => [idOf(k), k]))
 
 export function createProfileRepo(db: Db, opts?: RepoOptions) {
   const ctx: Ctx = makeCtx(db, opts)
@@ -26,9 +32,10 @@ export function createProfileRepo(db: Db, opts?: RepoOptions) {
     const rows = await db.all('SELECT id, value FROM setting WHERE deleted=0')
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS }
     for (const r of rows) {
-      const k = r.id as string
-      if (k in DEFAULT_SETTINGS) out[k] = fromJson(r.value, out[k])
+      const k = FIELD_OF.get(r.id as string)
+      if (k) out[k] = fromJson(r.value, out[k])
     }
+    out.look = parseLook(out.look)
     return out as unknown as Settings
   }
 
@@ -47,7 +54,7 @@ export function createProfileRepo(db: Db, opts?: RepoOptions) {
 
     async saveSettings(patch: Partial<Settings>): Promise<Settings> {
       for (const [k, v] of Object.entries(patch)) {
-        if (k in DEFAULT_SETTINGS && v !== undefined) await upsert(ctx, 'setting', { id: k, value: toJson(v) })
+        if (k in DEFAULT_SETTINGS && v !== undefined) await upsert(ctx, 'setting', { id: idOf(k), value: toJson(v) })
       }
       return getSettings()
     },

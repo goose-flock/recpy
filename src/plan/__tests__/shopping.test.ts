@@ -18,7 +18,7 @@ describe('merging', () => {
   })
   it('adds units of one dimension: 1 kg + 500 g, 1 cup + 250 ml', () => {
     const p = projectShoppingList([meal(planned('a', 'A', 1, ['1 kg potatoes', '1 cup milk'])), meal(planned('b', 'B', 1, ['500 g potatoes', '250 ml milk']))])
-    expect(find(p, 'potato')[0]).toMatchObject({ quantity: 1.5, unit: 'kg', display: '1 1/2 kg' })
+    expect(find(p, 'potato')[0]).toMatchObject({ quantity: 1.5, unit: 'kg', display: '1½ kg' })
     expect(find(p, 'milk')[0]).toMatchObject({ unit: 'ml' })
     expect(find(p, 'milk')[0].quantity).toBe(490)
   })
@@ -47,9 +47,10 @@ describe('merging', () => {
     expect(flour[0].approximate).toBe(true)
     expect(flour[0]).toMatchObject({ quantity: 525, unit: 'g' })
   })
-  it('keeps unbridgeable units apart and warns', () => {
+  it('shows unbridgeable units as one line with both amounts, and warns', () => {
     const p = projectShoppingList([meal(planned('a', 'A', 1, ['2 cups mystery grain'])), meal(planned('b', 'B', 1, ['200 g mystery grain']))])
-    expect(find(p, 'mystery grain')).toHaveLength(2)
+    expect(find(p, 'mystery grain')).toHaveLength(1)
+    expect(find(p, 'mystery grain')[0].name).toMatch(/^Mystery grain: .*(cups?|ml).* \+ .*(g|kg)/)
     expect(p.warnings.join(' ')).toMatch(/cannot be added/)
     expect(new Set(p.items.map((i) => i.lineKey)).size).toBe(p.items.length)
   })
@@ -214,7 +215,7 @@ describe('unit systems', () => {
     const p = projectShoppingList([meal(r)], [], { unitSystem: 'us' })
     expect(find(p, 'beef')[0].unit).toBe('lb')
     expect(find(p, 'milk')[0].unit).toBe('cup')
-    expect(find(p, 'milk')[0].display).toBe('2 1/4 cups')
+    expect(find(p, 'milk')[0].display).toBe('2¼ cups')
   })
   it('starts from US amounts and shows metric', () => {
     const r = planned('a', 'A', 1, ['1 lb ground beef', '2 cups milk'])
@@ -228,7 +229,7 @@ describe('displayAmount', () => {
   it('formats', () => {
     expect(displayAmount(null, null)).toBe('')
     expect(displayAmount(3, null)).toBe('3')
-    expect(displayAmount(1.5, 'cup')).toBe('1 1/2 cups')
+    expect(displayAmount(1.5, 'cup')).toBe('1½ cups')
     expect(displayAmount(1, 'clove')).toBe('1 clove')
   })
 })
@@ -242,7 +243,9 @@ describe('review fixes', () => {
   })
   it('marks only the converted line approximate', () => {
     const p = one(['1 can chickpeas', '200 g chickpeas'])
-    expect(p.items.filter((i) => i.itemKey.includes('chickpea'))).toHaveLength(2)
+    const lines = p.items.filter((i) => i.itemKey.includes('chickpea'))
+    expect(lines).toHaveLength(1)
+    expect(lines[0].name).toMatch(/can.* \+ /)
     expect(p.warnings.some((w) => /cannot be added/.test(w))).toBe(true)
   })
   it('reads a bare oz as fluid ounces for liquids', () => {

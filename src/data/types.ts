@@ -3,6 +3,7 @@
 
 /** Domain types returned by the repositories (camelCase; rows are snake_case). */
 import type { Measure } from '../import/ingredient-line'
+import { DEFAULT_LOOK, type Look } from '../lib/look'
 import type { DeclaredNutrition, StepTimer } from '../import/types'
 
 export type { DeclaredNutrition, StepTimer, Measure }
@@ -158,6 +159,8 @@ export interface Settings {
   timerNotification: boolean
   haptics: boolean
   syncEnabled: boolean
+  /** Black, Paper, or like the phone. Stored under the key `flock.look`. */
+  look: Look
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -169,4 +172,5 @@ export const DEFAULT_SETTINGS: Settings = {
   timerNotification: true,
   haptics: true,
   syncEnabled: false,
+  look: DEFAULT_LOOK,
 }

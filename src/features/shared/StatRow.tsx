@@ -23,7 +23,7 @@ export function StatRow({ cells }: { cells: readonly StatCell[] }) {
           <View
             key={`${c.label}-${i}`}
             accessible
-            accessibilityLabel={`${c.value} ${c.label}`}
+            accessibilityLabel={c.value === '—' ? `No ${c.label.toLowerCase()} set` : `${c.value} ${c.label}`}
             // Cells size to their content, the last takes the rest: INGREDIENTS never wraps.
             style={[
               { paddingVertical: 12, paddingLeft: first ? 0 : 12, paddingRight: last ? 0 : 12, borderLeftWidth: first ? 0 : 1, borderColor: palette.hair },

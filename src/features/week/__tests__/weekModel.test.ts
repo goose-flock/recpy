@@ -54,7 +54,14 @@ describe('weekModel: a sample week', () => {
     expect(m.rows.some((r) => r.day === '2026-11-16')).toBe(false)
     expect(m.emptyDays).toEqual(['2026-11-22'])
   })
-  it('the shopping slab covers the planned dinners after today only', () => {
+  it('the shopping slab covers the planned dinners from today on, never a cooked one', () => {
+    expect(m.shopDays).toEqual(['2026-11-20', '2026-11-21'])
+  })
+})
+
+describe('weekModel: today on the shopping list', () => {
+  it('leaves out today once it is cooked', () => {
+    const m = weekModel({ weekStart: WEEK, today: TODAY, plan: plan([entry(TODAY, { recipeId: 'r2', status: 'cooked' }), entry('2026-11-21', { recipeId: 'r3' })]), titles: TITLES })
     expect(m.shopDays).toEqual(['2026-11-21'])
   })
 })

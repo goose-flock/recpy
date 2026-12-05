@@ -7,7 +7,7 @@
  * Amounts are numbers (parsed once), rounded to what a measuring spoon or scale can
  * do. Declared nutrition is per serving, so it does not scale at all.
  */
-import { formatQuantity } from '../lib/fractions'
+import { formatQuantityPretty } from '../lib/fractions'
 import { unitById, unitLabel } from '../lib/units'
 
 export interface ScalableIngredient {
@@ -86,7 +86,7 @@ export function scaleAmount(ing: ScalableIngredient, factor: number): ScaledAmou
   const b = qMax === null ? null : roundForUnit(qMax, unit, ing.itemKey)
   const quantityMax = b && b.q > a.q ? b.q : null
   const label = unitLabel(unit, quantityMax ?? a.q)
-  const num = quantityMax ? `${formatQuantity(a.q)}-${formatQuantity(quantityMax)}` : formatQuantity(a.q)
+  const num = quantityMax ? `${formatQuantityPretty(a.q)}-${formatQuantityPretty(quantityMax)}` : formatQuantityPretty(a.q)
   return { quantity: a.q, quantityMax, unit, display: label ? `${num} ${label}` : num, rounded: a.rounded || !!b?.rounded }
 }
 
