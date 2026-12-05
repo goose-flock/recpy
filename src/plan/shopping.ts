@@ -382,7 +382,9 @@ export function projectShoppingList(meals: PlannedMeal[], pantry: PantryStock[] 
         if (outQ <= 0) outQ = 1
       }
       const preserved = /^(canned|frozen) /.test(itemKey)
-      const info = aisleFor(preserved ? itemKey : name, opts.aisleOverrides)
+      // "1 tbsp ground coriander" and "1 tsp coriander" are one line: if any of them is the dried kind, the line goes with the dried goods
+      const driedName = ln.cs.map((c) => c.name).find((n) => /\b(ground|dried|powdered|dehydrated)\b/i.test(n))
+      const info = aisleFor(preserved ? itemKey : (driedName ?? name), opts.aisleOverrides)
       const shownName = preserved && !new RegExp(`\\b(${itemKey.split(' ')[0]}|tinned)\\b`, 'i').test(name) ? `${capitalize(itemKey.split(' ')[0])} ${name.toLowerCase()}` : name
       // a teaspoon of an herb that is not called fresh is the jar, not the bunch: "coriander 1 tsp" is a spice
       let aisle = info.aisle

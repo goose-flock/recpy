@@ -44,6 +44,12 @@ describe('aisles', () => {
     const l = project(['2 cans cherry tomatoes']).items[0]
     expect(l.aisle).toBe('Pantry')
   })
+  it('ground and plain coriander merged into one line stay with the spices', () => {
+    const p = project(['1 tbsp ground coriander', '1 tsp coriander'])
+    const l = p.items.filter((i) => i.itemKey === 'coriander')
+    expect(l).toHaveLength(1)
+    expect(l[0]).toMatchObject({ aisle: 'Pantry', shelf: 'spices' })
+  })
   it('a teaspoon of plain "coriander" is a spice, fresh coriander leaves stay in produce', () => {
     const p = project(['1 tsp coriander', '1 bunch fresh coriander leaves', '2 tbsp fresh parsley leaves'])
     expect(p.items.find((i) => i.itemKey === 'coriander')).toMatchObject({ aisle: 'Pantry', shelf: 'spices' })
