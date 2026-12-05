@@ -46,6 +46,7 @@ export function CookScreen({ params }: { params: CookParams }) {
   const [menu, setMenu] = useState(false)
   const [swap, setSwap] = useState<string | null>(null)
   const [stopAsk, setStopAsk] = useState(false)
+  const [timerAsk, setTimerAsk] = useState(false)
   const [undo, setUndo] = useState<UndoState | null>(null)
 
   const ready = cook.ready
@@ -94,6 +95,7 @@ export function CookScreen({ params }: { params: CookParams }) {
   // ── actions ────────────────────────────────────────────────────────────
   const finishCooking = useCallback(async () => {
     if (!session) return
+    setTimerAsk(false)
     if (total > 0) await cook.repos.cook.nextStep(session.id) // marks the last step done
     router.replace(routes.finish(session.id))
   }, [session, total, cook.repos, router])
@@ -178,7 +180,9 @@ export function CookScreen({ params }: { params: CookParams }) {
         break
       case 'done-cooking':
       case 'finish':
-        await finishCooking()
+        // a timer still counting down would be stopped silently: ask first
+        if (cook.live.some((t) => t.status === 'running' || t.status === 'paused')) setTimerAsk(true)
+        else await finishCooking()
         break
       case 'timer':
         if (slab.row) await startRow(slab.row)
@@ -242,6 +246,15 @@ export function CookScreen({ params }: { params: CookParams }) {
     <>
       {menuEl}
       <SwapSheet ingredient={swap} onClose={() => setSwap(null)} onSwap={swapIngredient} />
+      <ConfirmSheet
+        visible={timerAsk}
+        title="A timer is still running."
+        body="Finishing stops it."
+        cancelLabel="Keep cooking"
+        confirmLabel="Stop timer and finish"
+        onCancel={() => setTimerAsk(false)}
+        onConfirm={() => void finishCooking()}
+      />
       <ConfirmSheet
         visible={stopAsk}
         title={`Stop cooking ${recipe.title}?`}
