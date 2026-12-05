@@ -2,8 +2,10 @@
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
 /** The live settings value, outside React so the boot code can seed it and any hook can subscribe. See useSettings. */
+import { Appearance } from 'react-native'
 import { setHapticsEnabled } from '@goose/ui-native'
 import { DEFAULT_SETTINGS, type Settings } from '../../data/types'
+import { schemeForLook } from '../../lib/look'
 
 let current: Settings = DEFAULT_SETTINGS
 const listeners = new Set<() => void>()
@@ -21,5 +23,7 @@ export function subscribeSettings(cb: () => void): () => void {
 export function publishSettings(next: Settings): void {
   current = next
   setHapticsEnabled(next.haptics)
+  // forcing the colour scheme makes every useColorScheme() (and so every Screen) follow the Look; set here so the first frame is right
+  Appearance.setColorScheme(schemeForLook(next.look))
   listeners.forEach((l) => l())
 }
