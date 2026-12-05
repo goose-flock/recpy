@@ -71,7 +71,7 @@ export interface WeekModel {
   rows: WeekRow[]
   /** Days from today on with no dinner (the "Fill the empty days" targets). */
   emptyDays: string[]
-  /** Days after today with a planned dinner that has a recipe (the shopping slab). */
+  /** Today and later days with a planned dinner that has a recipe (the shopping slab). */
   shopDays: string[]
 }
 
@@ -131,7 +131,7 @@ export function weekModel(input: WeekModelInput): WeekModel {
 
   const shopDays = days.filter((d) => {
     const e = byDay.get(d)
-    return d > today && !!e && e.status === 'planned' && e.recipeId !== null
+    return d >= today && !!e && e.status === 'planned' && e.recipeId !== null
   })
   return { header: weekHeader(weekStart), strip, rows, emptyDays, shopDays }
 }

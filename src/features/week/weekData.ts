@@ -8,7 +8,7 @@ import { projectShoppingList, type PlannedMeal, type ShoppingProjection } from '
 import { toRankRecipe, toStock } from '../../plan/service'
 
 /**
- * The shopping projection for the planned dinners on `days` only (the days after today), in the user's shopping units.
+ * The shopping projection for the planned dinners on `days` only (today and the days after it), in the user's shopping units.
  * Same inputs as `shoppingForWeek`, filtered by day; it never saves a list.
  */
 export async function shoppingForDays(repos: Repos, weekStart: string, days: readonly string[], today: string): Promise<ShoppingProjection> {

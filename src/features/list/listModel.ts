@@ -41,6 +41,12 @@ export function amountParts(it: Pick<SavedListItem, 'quantity' | 'unit'>): { val
   return { value: formatQuantityPretty(it.quantity), unit: unitLabel(it.unit, it.quantity) }
 }
 
+/** The small line under a row's name: "optional" and how it is prepared ("finely chopped"). Empty for a line added by hand. */
+export function subline(it: Pick<SavedListItem, 'optional' | 'note' | 'lineKey'>): string {
+  const note = it.lineKey.startsWith('manual:') ? '' : (it.note ?? '')
+  return [it.optional ? 'optional' : '', note].filter(Boolean).join(' · ')
+}
+
 /** "For Sun and Mon", "For 3 dinners". */
 export function forDaysText(days: readonly string[]): string {
   if (days.length === 0) return ''

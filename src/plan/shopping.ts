@@ -8,6 +8,8 @@
  * recomputed from the plan (and the user's ticks are carried over by lineKey in the
  * repository), so there is no second copy of the data to keep in step.
  */
+import { cleanIngredientName } from '../lib/ingredientName'
+import { normalizeItemKey } from '../lib/item'
 import { aisleFor, findFood, isStaple, AISLE_ORDER, type Aisle } from '../lib/foods'
 import { toGrams, fromGrams } from '../lib/bridge'
 import { formatQuantityPretty } from '../lib/fractions'
@@ -21,6 +23,8 @@ export interface PlannedIngredient {
   itemKey: string
   optional: boolean
   note?: string | null
+  /** How it is prepared ("finely chopped"): a note on the line, never part of the name. */
+  prep?: string | null
   /** The line as written; used to keep an unparsed ingredient on the list. */
   raw?: string
 }
@@ -104,8 +108,11 @@ interface Contribution {
   grams: number | null
   optional: boolean
   note: string | null
+  prep: string | null
   recipe: { recipeId: string; title: string }
 }
+
+const DRIED_HERB_RE = /^(coriander|cilantro|basil|oregano|thyme|rosemary|sage|parsley|dill|mint|tarragon|chives|marjoram|ginger|chili pepper)$/
 
 const capitalize = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
@@ -182,15 +189,22 @@ export function projectShoppingList(meals: PlannedMeal[], pantry: PantryStock[] 
       // an unparsed line is kept as written instead of silently dropped
       const rawLine = !ing.itemKey ? (ing.raw ?? '').trim() : ''
       if (!ing.itemKey && !rawLine) continue
-      const itemKey0 = ing.itemKey || `raw ${rawLine.toLowerCase()}`
+      // the name as the list shows it: no size words, no prep words, no stray brackets; "cloves garlic" is garlic by the clove
+      const tidy = ing.itemKey ? cleanIngredientName(ing.item || '') : { name: '', prep: null, unit: null }
+      let itemKey0 = ing.itemKey || `raw ${rawLine.toLowerCase()}`
+      if (tidy.name) {
+        const k = normalizeItemKey(tidy.name)
+        if (k) itemKey0 = ing.itemKey.startsWith('canned ') && !k.startsWith('canned ') ? `canned ${k}` : k
+      }
+      const unitIn = ing.unit ?? (ing.quantity !== null ? tidy.unit : null)
       // a bare "oz" on a liquid ("8 oz milk") is a fluid ounce
-      const unit0 = ing.unit === 'oz' && ing.itemKey && isLiquid(ing.itemKey) ? 'floz' : ing.unit
+      const unit0 = unitIn === 'oz' && ing.itemKey && isLiquid(itemKey0) ? 'floz' : unitIn
       const base = ing.quantityMax ?? ing.quantity
       const quantity = base === null ? null : base * factor
       contributions.push({
-        itemKey: itemKey0, name: ing.item || rawLine || ing.itemKey, quantity, unit: unit0,
+        itemKey: itemKey0, name: tidy.name || ing.item || rawLine || ing.itemKey, quantity, unit: unit0,
         grams: quantity === null ? null : toGrams(itemKey0, quantity, unit0),
-        optional: ing.optional, note: ing.note ?? null, recipe: { recipeId: r.id, title: r.title },
+        optional: ing.optional, note: ing.note ?? null, prep: [ing.prep, tidy.prep].filter(Boolean).join(', ') || null, recipe: { recipeId: r.id, title: r.title },
       })
     }
   }
@@ -211,6 +225,8 @@ export function projectShoppingList(meals: PlannedMeal[], pantry: PantryStock[] 
     const name = pickName(cs)
     const recipes = [...new Map(cs.map((c) => [c.recipe.recipeId, c.recipe])).values()]
     const notes = [...new Set(cs.map((c) => c.note).filter((n): n is string => !!n && /taste|serv|garnish/i.test(n) === false))]
+    const preps = [...new Set(cs.flatMap((c) => (c.prep ?? '').split(/,\s*/)).filter(Boolean))]
+    notes.unshift(...(preps.length ? [preps.join(', ')] : []))
 
     // staples
     if (assumeStaples && isStaple(name)) {
@@ -276,9 +292,10 @@ export function projectShoppingList(meals: PlannedMeal[], pantry: PantryStock[] 
         }
       }
       if (lines.length === 0) lines.push({ quantity: null, unit: null, cs, grams: null })
-      if (lines.length > 1) warnings.push(`"${name}" appears in units that cannot be added together; kept as ${lines.length} lines`)
+      if (lines.length > 1) warnings.push(`"${name}" appears in units that cannot be added together; kept as one line`)
     }
 
+    const firstOfKey = items.length
     for (const ln of lines) {
       let { quantity, unit } = ln
       let approximate = allBridgeable
@@ -367,13 +384,36 @@ export function projectShoppingList(meals: PlannedMeal[], pantry: PantryStock[] 
       const preserved = /^(canned|frozen) /.test(itemKey)
       const info = aisleFor(preserved ? itemKey : name, opts.aisleOverrides)
       const shownName = preserved && !new RegExp(`\\b(${itemKey.split(' ')[0]}|tinned)\\b`, 'i').test(name) ? `${capitalize(itemKey.split(' ')[0])} ${name.toLowerCase()}` : name
+      // a teaspoon of an herb that is not called fresh is the jar, not the bunch: "coriander 1 tsp" is a spice
+      let aisle = info.aisle
+      let shelf = info.shelf ?? null
+      if (aisle === 'Produce' && outU === 'tsp' && DRIED_HERB_RE.test(itemKey) && !/\b(fresh|leaf|leaves|sprigs?|bunch|stalks?)\b/i.test(`${name} ${ln.cs.map((c) => c.name).join(' ')}`)) {
+        aisle = 'Pantry'
+        shelf = 'spices'
+      }
       const lineNotes = [...notes]
       if (pantryNote) lineNotes.push(pantryNote)
       items.push({
         lineKey: `${itemKey}|${keyFamily}`,
         itemKey, name: shownName, quantity: outQ, unit: outU, display: displayAmount(outQ, outU),
-        aisle: info.aisle, shelf: info.shelf ?? null, optional: onlyOptional && optionalMode !== 'include',
+        aisle, shelf, optional: onlyOptional && optionalMode !== 'include',
         recipes, notes: lineNotes, approximate: approximate || (ln.cs.length > 1 && ln.cs.some((c) => c.unit !== ln.cs[0].unit)),
+      })
+    }
+
+    // amounts that cannot be added (2 heads, 1 bunch): one line that says both, never an invented conversion
+    if (items.length - firstOfKey > 1) {
+      const parts = items.splice(firstOfKey)
+      const shown = parts.map((p) => p.display).filter(Boolean)
+      const first = parts[0]
+      items.push({
+        ...first,
+        lineKey: `${itemKey}|multi`,
+        name: shown.length ? `${first.name}: ${shown.join(' + ')}` : first.name,
+        quantity: null, unit: null, display: '',
+        optional: parts.every((p) => p.optional),
+        notes: [...new Set(parts.flatMap((p) => p.notes))],
+        approximate: parts.some((p) => p.approximate),
       })
     }
   }

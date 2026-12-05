@@ -47,9 +47,10 @@ describe('merging', () => {
     expect(flour[0].approximate).toBe(true)
     expect(flour[0]).toMatchObject({ quantity: 525, unit: 'g' })
   })
-  it('keeps unbridgeable units apart and warns', () => {
+  it('shows unbridgeable units as one line with both amounts, and warns', () => {
     const p = projectShoppingList([meal(planned('a', 'A', 1, ['2 cups mystery grain'])), meal(planned('b', 'B', 1, ['200 g mystery grain']))])
-    expect(find(p, 'mystery grain')).toHaveLength(2)
+    expect(find(p, 'mystery grain')).toHaveLength(1)
+    expect(find(p, 'mystery grain')[0].name).toMatch(/^Mystery grain: .*(cups?|ml).* \+ .*(g|kg)/)
     expect(p.warnings.join(' ')).toMatch(/cannot be added/)
     expect(new Set(p.items.map((i) => i.lineKey)).size).toBe(p.items.length)
   })
@@ -242,7 +243,9 @@ describe('review fixes', () => {
   })
   it('marks only the converted line approximate', () => {
     const p = one(['1 can chickpeas', '200 g chickpeas'])
-    expect(p.items.filter((i) => i.itemKey.includes('chickpea'))).toHaveLength(2)
+    const lines = p.items.filter((i) => i.itemKey.includes('chickpea'))
+    expect(lines).toHaveLength(1)
+    expect(lines[0].name).toMatch(/can.* \+ /)
     expect(p.warnings.some((w) => /cannot be added/.test(w))).toBe(true)
   })
   it('reads a bare oz as fluid ounces for liquids', () => {

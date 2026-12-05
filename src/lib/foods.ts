@@ -266,6 +266,11 @@ const KEYWORD_AISLES: Array<[RegExp, Aisle, string?]> = [
   [/\b(lettuce|spinach|kale|cabbage|herb|basil|parsley|cilantro|coriander|mint|dill|chives|thyme|rosemary|sage|tarragon|fruit|vegetable|berry|berries|melon|mango|pineapple|peach|plum|cherry|squash|turnip|parsnip|fennel|pak choi|bok choy|tomato|onion|pepper|chili|chilli|potato|carrot|mushroom|garlic|ginger|lemon|lime|apple|pear|orange|banana|avocado|zucchini|courgette|cucumber|celery|leek|shallot|broccoli|cauliflower|pea|corn|beet|radish|asparagus|artichoke|olive)s?\b/, 'Produce'],
 ]
 
+const PRESERVED_RE = /\b(canned|tinned|jarred|bottled|pickled|(?:can|tin|jar) of)\b/i
+const DRIED_RE = /\b(dried|dehydrated|ground|powdered)\b/i
+const GROUND_MEAT_RE = /\b(ground|minced)\s+(beef|pork|lamb|turkey|chicken|veal|meat|bison|venison)\b/i
+const SPICY_RE = /\b(cumin|coriander|cilantro|basil|oregano|thyme|rosemary|sage|parsley|dill|mint|tarragon|chives|marjoram|paprika|cinnamon|ginger|garlic|onion|chil+i|chile|pepper|turmeric|nutmeg|cloves?|cardamom|mustard|fennel|cayenne|saffron|herbs?|spices?|masala|allspice|bay)\b/i
+
 export interface AisleInfo {
   aisle: Aisle
   shelf?: string
@@ -307,6 +312,9 @@ export function aisleFor(name: string, overrides?: Record<string, { aisle: Aisle
   const o = overrides?.[key]
   if (o) return { aisle: o.aisle, shelf: o.shelf, match: 'table' }
   if (/\bfrozen\b/i.test(name)) return { aisle: 'Frozen', match: 'keyword' }
+  // canned, jarred and dried goods live in the cupboard, whatever they are made of ("canned cherry tomatoes" are not produce)
+  if (PRESERVED_RE.test(name)) return { aisle: 'Pantry', shelf: 'canned', match: 'keyword' }
+  if (DRIED_RE.test(name) && !GROUND_MEAT_RE.test(name)) return { aisle: 'Pantry', shelf: SPICY_RE.test(name) ? 'spices' : 'dry', match: 'keyword' }
   const hit = findFoodHow(key)
   if (hit && (hit.how === 'exact')) return { aisle: hit.food.aisle, shelf: hit.food.shelf, match: 'table' }
   if (hit && hit.how === 'trailing') return { aisle: hit.food.aisle, shelf: hit.food.shelf, match: 'partial' }

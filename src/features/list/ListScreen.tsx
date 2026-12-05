@@ -22,7 +22,7 @@ import { KeyboardAvoid } from '../recipes/KeyboardAvoid'
 import { TopBar, useGoBack } from '../recipes/parts'
 import { shareTitle } from '../week/weekModel'
 import { addByHand, openList } from './listData'
-import { amountParts, forDaysText, handoffChoice, listText, sections, tickedCount, toGet } from './listModel'
+import { amountParts, forDaysText, subline, handoffChoice, listText, sections, tickedCount, toGet } from './listModel'
 
 const PANTRI_URL = flockApps.find((a) => a.id === 'pantri')?.url ?? 'https://pantri.gooseapps.eu'
 
@@ -202,7 +202,7 @@ function Row({ it, onPress }: { it: SavedListItem; onPress(): void }) {
       <Egg state={it.checked ? 'done' : 'planned'} size={18} label={null} />
       <View style={{ flex: 1 }}>
         <Body tone={it.checked ? 'ink3' : 'ink'} style={it.checked ? { textDecorationLine: 'line-through' } : undefined}>{it.name}</Body>
-        {it.optional ? <Body size="secondary" tone="ink3">optional</Body> : null}
+        {subline(it) ? <Body size="secondary" tone="ink3">{subline(it)}</Body> : null}
       </View>
       {a ? <Figure value={a.value} unit={a.unit || undefined} size="list" color="rgba(128,128,128,0.9)" /> : null}
     </Pressable>

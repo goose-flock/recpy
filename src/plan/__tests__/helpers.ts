@@ -9,7 +9,7 @@ import type { DeclaredNutrition } from '../../import/types'
 
 export function ingredientsOf(lines: string[]) {
   return lines.flatMap((l) => parseIngredientLines(l)).map((p) => ({
-    quantity: p.quantity, quantityMax: p.quantityMax, unit: p.unit, item: p.item, itemKey: p.itemKey, optional: p.optional, note: p.note, package: p.package, raw: p.raw,
+    quantity: p.quantity, quantityMax: p.quantityMax, unit: p.unit, item: p.item, itemKey: p.itemKey, optional: p.optional, note: p.note, prep: p.prep, package: p.package, raw: p.raw,
   }))
 }
 

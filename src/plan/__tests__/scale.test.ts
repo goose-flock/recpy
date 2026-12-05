@@ -18,12 +18,12 @@ describe('scaleFactor', () => {
 describe('scaleAmount', () => {
   const cases: Array<[string, ReturnType<typeof ing>, number, string]> = [
     ['cups double', ing(1.5, 'cup'), 2, '3 cups'],
-    ['cups to quarter', ing(1, 'cup'), 0.25, '1/4 cup'],
+    ['cups to quarter', ing(1, 'cup'), 0.25, '¼ cup'],
     ['cup to 3 tbsp-ish', ing(0.25, 'cup'), 0.5, '2 tbsp'],
     ['tsp x3 becomes tbsp', ing(1, 'tsp'), 3, '1 tbsp'],
-    ['tbsp x4 becomes 1/4 cup', ing(1, 'tbsp'), 4, '1/4 cup'],
+    ['tbsp x4 becomes 1/4 cup', ing(1, 'tbsp'), 4, '¼ cup'],
     ['tbsp halved to tsp', ing(1, 'tbsp'), 0.5, '1½ tsp'],
-    ['tsp to eighths', ing(0.5, 'tsp'), 0.5, '1/4 tsp'],
+    ['tsp to eighths', ing(0.5, 'tsp'), 0.5, '¼ tsp'],
     ['g rounds to 5', ing(200, 'g'), 0.33, '65 g'],
     ['g rounds to 10 above 100', ing(250, 'g'), 1.5, '380 g'],
     ['small g whole', ing(7, 'g'), 0.5, '4 g'],

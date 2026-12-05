@@ -128,7 +128,7 @@ describe('food table', () => {
     ['onion', 'Produce'], ['milk', 'Dairy & Eggs'], ['chicken breast', 'Meat & Seafood'], ['flour', 'Pantry'], ['frozen peas', 'Frozen'],
     ['bread', 'Bakery'], ['red wine', 'Beverages'], ['chocolate chips', 'Snacks'], ['tomato paste', 'Pantry'], ['onion powder', 'Pantry'],
     ['garlic powder', 'Pantry'], ['soy sauce', 'Pantry'], ['almond butter', 'Pantry'], ['peanut butter', 'Pantry'], ['butter', 'Dairy & Eggs'],
-    ['canned tomatoes', 'Pantry'], ['spinach', 'Produce'], ['frozen spinach', 'Frozen'], ['basil', 'Produce'], ['dried basil', 'Produce'],
+    ['canned tomatoes', 'Pantry'], ['spinach', 'Produce'], ['frozen spinach', 'Frozen'], ['basil', 'Produce'], ['dried basil', 'Pantry'],
     ['bbq sauce', 'Pantry'], ['Dijon mustard', 'Pantry'], ['salmon fillet', 'Meat & Seafood'], ['tuna', 'Pantry'], ['pizza dough', 'Other'],
     ['sparkling water', 'Beverages'], ['pappardelle', 'Pantry'], ['penne', 'Pantry'], ['ice cream', 'Frozen'], ['cheddar cheese', 'Dairy & Eggs'], ['tortillas', 'Bakery'], ['rice', 'Pantry'],
     ['chickpeas', 'Pantry'], ['lemon', 'Produce'], ['ground beef', 'Meat & Seafood'], ['eggs', 'Dairy & Eggs'], ['olive oil', 'Pantry'],
