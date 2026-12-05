@@ -158,6 +158,8 @@ export interface Settings {
   timerNotification: boolean
   haptics: boolean
   syncEnabled: boolean
+  /** Light or dark, or follow the phone. */
+  theme: 'system' | 'light' | 'dark'
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -169,4 +171,5 @@ export const DEFAULT_SETTINGS: Settings = {
   timerNotification: true,
   haptics: true,
   syncEnabled: false,
+  theme: 'system',
 }

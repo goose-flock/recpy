@@ -158,11 +158,17 @@ export function YouScreen() {
         <SwitchRow label="Leave staples off the list" hint="Salt, water, cooking oil" value={settings.assumeStaples} onChange={(v) => void save({ assumeStaples: v })} />
       </Section>
 
-      {isIconSwitchingSupported ? (
-        <Section title="Appearance">
-          <LinkRow title="App icon" value={iconLabel(icon)} onPress={() => router.push(routes.appIcon())} />
-        </Section>
-      ) : null}
+      <Section title="Appearance">
+        <Row label="Theme">
+          <Segmented
+            options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]}
+            value={settings.theme}
+            onChange={(v) => void save({ theme: v })}
+            accessibilityLabel="Theme"
+          />
+        </Row>
+        {isIconSwitchingSupported ? <LinkRow title="App icon" value={iconLabel(icon)} onPress={() => router.push(routes.appIcon())} /> : null}
+      </Section>
 
       <Section title="Cooking">
         <SwitchRow label="Keep the screen on" value={settings.keepAwake} onChange={(v) => void save({ keepAwake: v })} />

@@ -2,7 +2,7 @@
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
 import { useEffect, useState } from 'react';
-import { AppState, Text, View, useColorScheme } from 'react-native';
+import { Appearance, AppState, Text, View, useColorScheme } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,6 +12,8 @@ import { fontFamily, paper } from '@goose/tokens';
 import { SharedText, type SharedItem } from '@/features/add/sharedText';
 import { resumeTimers } from '@/features/timers/resume';
 import { routes } from '@/features/shared/nav';
+import { useSettings } from '@/features/shared/useSettings';
+import '@/ui/contrast';
 import { DataProvider, bootstrapData, useRepos, type AppData } from './_db';
 
 // A link straight into a recipe or Cook still has Tonight underneath, so Back goes somewhere.
@@ -46,7 +48,16 @@ function useTimerResume() {
   }, [repos]);
 }
 
+/** The Theme setting: forcing the colour scheme makes every useColorScheme() (and so every Screen) follow it. */
+function useThemeSetting() {
+  const { settings } = useSettings();
+  useEffect(() => {
+    Appearance.setColorScheme(settings.theme === 'system' ? 'unspecified' : settings.theme);
+  }, [settings.theme]);
+}
+
 function Wiring() {
+  useThemeSetting();
   useSharedIn();
   useTimerResume();
   return null;
