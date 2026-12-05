@@ -38,7 +38,7 @@ export function ListScreen() {
   const [list, setList] = useState<SavedList | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [pantri, setPantri] = useState(false)
-  const [sendState, setSend] = useState<{ key: number; status: 'sending' | SendResult; skipped: number } | null>(null)
+  const [sendState, setSend] = useState<{ key: string; status: 'sending' | SendResult; skipped: number } | null>(null)
   const [text, setText] = useState('')
 
   const reload = useCallback(async () => {
@@ -58,8 +58,9 @@ export function ListScreen() {
     }, [reload]),
   )
   const items = list?.items ?? []
-  // a send belongs to the list it covered: when the lines change, it can be sent again
-  const send = sendState && sendState.key === items.length ? sendState : { status: 'idle' as const, skipped: 0 }
+  // a send belongs to the list it covered: when the lines to buy change (a tick, a clear, a new line), it can be sent again
+  const sendKey = items.filter((i) => !i.checked).map((i) => i.id).join(',')
+  const send = sendState && sendState.key === sendKey ? sendState : { status: 'idle' as const, skipped: 0 }
   const left = toGet(items)
   const ticked = tickedCount(items)
   const choice = handoffChoice(pantri)
@@ -87,13 +88,13 @@ export function ListScreen() {
     await Share.share({ message, title: shareTitle(weekStart) })
   }
   const sendToPantri = async () => {
-    setSend({ key: items.length, status: 'sending', skipped: 0 })
+    setSend({ key: sendKey, status: 'sending', skipped: 0 })
     try {
       const r = await sendWeekToPantri({ repos, link: pantriLink }, { weekStart, days, today, now: nowMs() })
       if (r.status === 'not_installed') setPantri(false)
-      setSend({ key: items.length, status: r.status, skipped: r.skipped })
+      setSend({ key: sendKey, status: r.status, skipped: r.skipped })
     } catch {
-      setSend({ key: items.length, status: 'rejected', skipped: 0 })
+      setSend({ key: sendKey, status: 'rejected', skipped: 0 })
     }
   }
 

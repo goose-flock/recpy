@@ -120,4 +120,24 @@ describe('the Pantri choice', () => {
     expect(names).not.toContain('Flour')
     expect(names).toContain('Eggs')
   })
+  it('sends what is still to buy: not the ticked or cleared lines, and the lines added by hand', async () => {
+    const { repos } = await world()
+    const list = (await open(repos))!
+    await repos.shopping.setChecked(list.items.find((i) => i.itemKey === 'flour')!.id, true)
+    await repos.shopping.setChecked(list.items.find((i) => i.itemKey === 'egg' || i.itemKey === 'eggs')!.id, true)
+    await repos.shopping.clearChecked(list.id)
+    await repos.shopping.setChecked(list.items.find((i) => i.itemKey === 'onion')!.id, true)
+    await addByHand(repos, list.id, 'kitchen roll')
+    const sent: string[] = []
+    const link: PantriLink = { installed: async () => true, send: async (json) => (sent.push(json), 'delivered') }
+    expect((await sendWeekToPantri({ repos, link }, { weekStart: WEEK, days: DAYS, today: TODAY, now: 1 })).status).toBe('sent')
+    const items = JSON.parse(sent[0]).input.items as Array<{ name: string; note?: string }>
+    const names = items.map((i) => i.name)
+    expect(names).toContain('kitchen roll')
+    expect(names).toContain('Milk')
+    expect(names).not.toContain('Flour')
+    expect(names).not.toContain('Eggs')
+    expect(names).not.toContain('Onions')
+    expect(items.find((i) => i.name === 'kitchen roll')?.note).toBeUndefined()
+  })
 })
