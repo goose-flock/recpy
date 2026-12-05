@@ -2,7 +2,7 @@
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
 import { describe, expect, it } from 'vitest'
-import { asLook, DEFAULT_LOOK, schemeForLook } from '../../lib/look'
+import { DEFAULT_LOOK, parseLook, schemeForLook } from '../../lib/look'
 import { setup } from './helpers'
 
 describe('the Look setting', () => {
@@ -26,7 +26,7 @@ describe('the Look setting', () => {
     const { repos, db } = await setup()
     await db.run("INSERT INTO setting (id, value, updated_at, deleted) VALUES ('flock.look', '\"neon\"', 1, 0)")
     expect((await repos.profile.getSettings()).look).toBe('black')
-    expect(asLook(undefined)).toBe('black')
+    expect(parseLook(undefined)).toBe('black')
   })
   it('maps to a colour scheme: Black dark, Paper light, Like phone follows the phone', () => {
     expect(schemeForLook('black')).toBe('dark')

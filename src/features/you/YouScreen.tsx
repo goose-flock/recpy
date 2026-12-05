@@ -181,7 +181,7 @@ export function YouScreen() {
       </Section>
 
       <View style={{ marginTop: 32 }}>
-        <FlockAbout app="recpy" version={version} />
+        <FlockAbout app="recpy" version={version} hasAccount={false} />
       </View>
     </Screen>
   )

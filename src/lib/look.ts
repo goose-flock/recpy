@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
+import { DEFAULT_LOOK, LOOK_KEY, parseLook, resolveLook, type Look } from '@goose/tokens'
+
 /**
  * The Look setting: Black (the default), Paper, or Like phone. It is stored locally under the key `flock.look`
- * (see `SETTING_IDS` in the profile repository). Pure.
+ * (see `SETTING_IDS` in the profile repository). The type, the key and the parser are the kit's, shared by every Flock app. Pure.
  */
-export type Look = 'black' | 'paper' | 'phone'
-
-export const DEFAULT_LOOK: Look = 'black'
+export { DEFAULT_LOOK, LOOK_KEY, parseLook }
+export type { Look }
 
 export const LOOKS: ReadonlyArray<{ value: Look; label: string }> = [
   { value: 'black', label: 'Black' },
@@ -17,10 +18,5 @@ export const LOOKS: ReadonlyArray<{ value: Look; label: string }> = [
 
 /** The colour scheme to force on the app: Black is dark, Paper is light, Like phone follows the phone. */
 export function schemeForLook(look: Look): 'dark' | 'light' | 'unspecified' {
-  return look === 'paper' ? 'light' : look === 'phone' ? 'unspecified' : 'dark'
-}
-
-/** A stored value that is not one of the three looks (a stale or hand-edited row) counts as Black. */
-export function asLook(v: unknown): Look {
-  return v === 'paper' || v === 'phone' || v === 'black' ? v : DEFAULT_LOOK
+  return look === 'phone' ? 'unspecified' : resolveLook(look, null)
 }

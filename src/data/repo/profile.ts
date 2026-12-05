@@ -6,12 +6,12 @@ import { type Ctx, type RepoOptions, fromJson, makeCtx, nn, toJson, upsert } fro
 import { DEFAULT_SETTINGS, type Profile, type Settings } from '../types'
 import { normalizeItemKey } from '../../lib/item'
 import type { Aisle } from '../../lib/foods'
-import { asLook } from '../../lib/look'
+import { LOOK_KEY, parseLook } from '../../lib/look'
 
 const PROFILE_ID = 'me'
 
 /** Settings whose stored key is not their field name: the Look is shared by every Flock app, so its key says so. */
-export const SETTING_IDS: Partial<Record<keyof Settings, string>> = { look: 'flock.look' }
+export const SETTING_IDS: Partial<Record<keyof Settings, string>> = { look: LOOK_KEY }
 const idOf = (k: string): string => SETTING_IDS[k as keyof Settings] ?? k
 const FIELD_OF = new Map(Object.keys(DEFAULT_SETTINGS).map((k) => [idOf(k), k]))
 
@@ -35,7 +35,7 @@ export function createProfileRepo(db: Db, opts?: RepoOptions) {
       const k = FIELD_OF.get(r.id as string)
       if (k) out[k] = fromJson(r.value, out[k])
     }
-    out.look = asLook(out.look)
+    out.look = parseLook(out.look)
     return out as unknown as Settings
   }
 
