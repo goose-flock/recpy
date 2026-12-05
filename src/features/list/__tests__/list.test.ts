@@ -87,6 +87,15 @@ describe('the shopping list', () => {
     expect(flour.checked).toBe(false)
   })
 
+  it('keeps a cleared line cleared when the week needs less of it (a dinner was cooked)', async () => {
+    const { repos } = await world()
+    const list = (await open(repos))!
+    await repos.shopping.setChecked(list.items.find((i) => i.itemKey === 'flour')!.id, true)
+    await repos.shopping.clearChecked(list.id)
+    const less = (await open(repos, [DAYS[1]]))!
+    expect(less.items.find((i) => i.itemKey === 'flour')).toBeUndefined()
+  })
+
   it('groups by aisle in store order and shares only what is still to buy', async () => {
     const { repos } = await world()
     const list = (await open(repos))!

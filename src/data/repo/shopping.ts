@@ -35,6 +35,15 @@ export interface SavedList {
 /** What a cleared line is remembered by: its amount at the time, so a larger need brings it back. */
 const clearedMark = (it: { quantity: number | null; unit: string | null }): string => `cleared:${it.quantity ?? ''}|${it.unit ?? ''}`
 
+/** True when a cleared mark still covers the line: the same unit and no more than was cleared (less is needed once a dinner is cooked, and it was already bought). */
+function coveredByMark(mark: string, it: { quantity: number | null; unit: string | null }): boolean {
+  const sep = mark.indexOf('|')
+  const q = mark.slice('cleared:'.length, sep)
+  if ((mark.slice(sep + 1) || null) !== it.unit) return false
+  if (q === '') return it.quantity === null
+  return it.quantity !== null && it.quantity <= Number(q) + 1e-9
+}
+
 const itemOf = (r: Record<string, unknown>): SavedListItem => ({
   id: r.id as string,
   lineKey: r.line_key as string,
@@ -79,7 +88,7 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
       await ctx.db.transaction(async () => {
         const checked = new Map<string, boolean>()
         const ids = new Map<string, string>()
-        const cleared = new Map<string, string>()
+        const cleared = new Map<string, string[]>()
         if (existing) {
           listId = existing.id
           const old = await db.all('SELECT id, line_key, checked FROM shopping_list_item WHERE list_id=? AND deleted=0', [listId])
@@ -90,7 +99,7 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
           // by-hand lines stay: they belong to the person, not to the plan
           await softDelete(ctx, 'shopping_list_item', "list_id=? AND line_key NOT LIKE 'manual:%'", [listId])
           for (const c of await db.all("SELECT line_key, note FROM shopping_list_item WHERE list_id=? AND deleted=1 AND note LIKE 'cleared:%'", [listId])) {
-            cleared.set(c.line_key as string, c.note as string)
+            cleared.set(c.line_key as string, [...(cleared.get(c.line_key as string) ?? []), c.note as string])
           }
           const cur = await db.get('SELECT * FROM shopping_list WHERE id=?', [listId])
           await upsert(ctx, 'shopping_list', {
@@ -105,8 +114,8 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
         }
         let pos = 0
         for (const it of projection.items) {
-          // a line the person cleared stays cleared until the amount changes (more of it is needed)
-          if (cleared.get(it.lineKey) === clearedMark(it)) continue
+          // a line the person cleared stays cleared until more of it is needed than they had cleared
+          if (cleared.get(it.lineKey)?.some((m) => coveredByMark(m, it))) continue
           await insertItem(listId, it, pos++, checked.get(it.lineKey) ?? false, ids.get(it.lineKey))
         }
       })
@@ -124,7 +133,7 @@ export function createShoppingRepo(db: Db, opts?: RepoOptions) {
 
     /**
      * Take the ticked lines off the list. A line from the plan is remembered as cleared, so regenerating the list does not
-     * bring it back until the amount needed changes; a line added by hand is simply removed. Returns how many went.
+     * bring it back unless more of it is needed; a line added by hand is simply removed. Returns how many went.
      */
     async clearChecked(listId: string): Promise<number> {
       const rows = await db.all('SELECT * FROM shopping_list_item WHERE list_id=? AND checked=1 AND deleted=0', [listId])
