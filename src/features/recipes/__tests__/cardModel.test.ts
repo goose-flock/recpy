@@ -13,6 +13,7 @@ describe('the library layout', () => {
     expect(libraryLayout({ searching: false, fontScale: 1.15 })).toBe('grid')
     expect(libraryLayout({ searching: true, fontScale: 1 })).toBe('rows')
     expect(libraryLayout({ searching: false, fontScale: 1.3 })).toBe('rows')
+    expect(libraryLayout({ searching: false, fontScale: 1.2999999523162842 })).toBe('rows')
     expect(libraryLayout({ searching: false, fontScale: 2 })).toBe('rows')
   })
 })

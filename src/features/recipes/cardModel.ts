@@ -7,11 +7,11 @@ import { sourceLabel } from '../recipe/recipeModel'
 import { dayLabel, minutesLabel } from './recentlyCooked'
 
 /** Phones at this font scale or above get the row layout: two cards across would leave a title a word per line. */
-export const ROW_FONT_SCALE = 1.3
+export const ROW_FONT_SCALE = 1.3 // Android reports 1.3 as 1.2999999523, so the check allows a hair under
 
 /** Cards in a grid, or rows: rows for a search (results are read, not browsed) and for the largest text. */
 export function libraryLayout(o: { searching: boolean; fontScale: number }): 'grid' | 'rows' {
-  return o.searching || o.fontScale >= ROW_FONT_SCALE ? 'rows' : 'grid'
+  return o.searching || o.fontScale >= ROW_FONT_SCALE - 0.01 ? 'rows' : 'grid'
 }
 
 /** The type-only cover's title size: short titles are set big, a long one steps down so it still fits the square. */
