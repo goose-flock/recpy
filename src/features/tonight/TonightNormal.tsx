@@ -81,7 +81,7 @@ export function TonightNormal({ header, modals, data, useUp, onSelect, onStopSta
         <StatRow cells={cells} />
       </View>
 
-      {data.few ? <LinkRow label="Add another recipe" onPress={() => router.push(routes.add())} border={false} /> : null}
+      {data.few ? <LinkRow label="Add a new recipe to Recpy" onPress={() => router.push(routes.add())} border={false} /> : null}
 
       {data.alternates.length > 0 ? (
         <View style={{ marginTop: 32 }}>

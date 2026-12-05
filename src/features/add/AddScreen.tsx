@@ -39,6 +39,7 @@ export function AddScreen() {
   const [focus, setFocus] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prev = useRef(incoming)
+  const [clipEmpty, setClipEmpty] = useState(false)
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null)
 
   const classified = classifyPaste(text)
@@ -102,8 +103,13 @@ export function AddScreen() {
     } catch {
       // nothing to paste
     }
-    if (clip.trim()) onChange(clip)
-    else inputRef.current?.focus()
+    if (clip.trim()) {
+      setClipEmpty(false)
+      onChange(clip)
+    } else {
+      setClipEmpty(true)
+      inputRef.current?.focus()
+    }
   }
 
   const typeInstead = () => {
@@ -189,7 +195,7 @@ export function AddScreen() {
           }}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
-          {kindLabel(classified) ? <Label tone="ink3">{kindLabel(classified)}</Label> : <View />}
+          {kindLabel(classified) ? <Label tone="ink3">{kindLabel(classified)}</Label> : clipEmpty && text.length === 0 ? <Label tone="ink3">The clipboard is empty</Label> : <View />}
           {text.length > 0 ? <QuietLink label="Clear" onPress={clear} tone="ink2" /> : null}
         </View>
 
