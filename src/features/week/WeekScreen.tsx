@@ -3,7 +3,7 @@
 
 /** Week sheet: dinner only, a strip, a row per day, hand-placed dinners locked, and one slab to the shopping list. */
 import { useCallback, useEffect, useState } from 'react'
-import { Pressable, ScrollView, Share, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, TextInput, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { Body, Egg, Label, Pill, Sheet, Slab, UndoBar, useTheme } from '@goose/ui-native'
 import { fontFamily, gutter } from '@goose/tokens'
@@ -11,38 +11,19 @@ import { useRepos } from '../../app/_db'
 import type { MealPlan, PlanEntry } from '../../data/types'
 import { weekStartOf } from '../../plan/dates'
 import { generateWeek } from '../../plan/service'
-import { sendWeekToPantri, type SendResult } from '../../flock/send'
-import { pantriLink } from '../../flock/link'
-import { SharedText } from '../add/sharedText'
 import { now as nowMs, today as todayOf } from '../shared/clock'
 import { routes } from '../shared/nav'
 import { useSettings } from '../shared/useSettings'
 import { KeyboardAvoid, SheetAvoid } from '../recipes/KeyboardAvoid'
 import { ListRow, QuietLink, useGoBack } from '../recipes/parts'
 import { DayStrip } from './DayStrip'
-import { listToText, lineCount } from './shareText'
+import { lineCount } from './shareText'
 import { cookedMinutesFor, shoppingForDays, suggestionsFor, type Suggestion } from './weekData'
-import { daysBefore, nextWeek, noRecipesView, shareTitle, shopSlabText, weekModel, weekdayName, type WeekRow } from './weekModel'
+import { daysBefore, nextWeek, noRecipesView, shopSlabText, weekModel, weekdayName, type WeekRow } from './weekModel'
 
 type Pick = { recipeId: string; title: string; reason?: string | null }
 type SheetState = { kind: 'add'; day: string } | { kind: 'entry'; row: WeekRow } | { kind: 'swap'; row: WeekRow } | { kind: 'move'; row: WeekRow } | null
-type PantriSend = { key: string; status: 'sending' | SendResult; skipped?: number }
 type Undo = { token: number; label: string; run(): Promise<void> }
-
-/** Whether Pantri is on this phone. Asked again on every focus: it can be installed or removed while the sheet is closed. */
-function usePantriInstalled(): [boolean, (v: boolean) => void] {
-  const [installed, setInstalled] = useState(false)
-  useFocusEffect(
-    useCallback(() => {
-      let live = true
-      void pantriLink.installed().then((v) => live && setInstalled(v))
-      return () => {
-        live = false
-      }
-    }, []),
-  )
-  return [installed, setInstalled]
-}
 
 export function WeekScreen() {
   const router = useRouter()
@@ -62,8 +43,6 @@ export function WeekScreen() {
   const [warnings, setWarnings] = useState<string[]>([])
   const [sheet, setSheet] = useState<SheetState>(null)
   const [undo, setUndo] = useState<Undo | null>(null)
-  const [pantriInstalled, setPantriInstalled] = usePantriInstalled()
-  const [pantriSend, setPantriSend] = useState<PantriSend | null>(null)
 
   const model = weekModel({ weekStart, today, plan, titles, cookedMinutes: minutes })
   const view = noRecipesView(recipeCount, model.rows)
@@ -88,7 +67,7 @@ export function WeekScreen() {
     }, [load]),
   )
 
-  // the slab says how many lines the share will carry
+  // the slab says how many lines the list will carry
   const shopKey = `${weekStart}|${model.shopDays.join(',')}`
   useEffect(() => {
     if (model.shopDays.length === 0) return
@@ -100,28 +79,6 @@ export function WeekScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repos, weekStart, shopKey, plan, today])
   const shopLines = shopCount && shopCount.key === shopKey ? shopCount.n : 0
-
-  // what a Pantri send covers: the slab's days and the plan's dinners; a change in either makes it sendable again
-  const sendKey = `${shopKey}|${(plan?.entries ?? []).map((e) => `${e.id}:${e.recipeId}:${e.servings}:${e.status}`).join(',')}`
-  const sendNow = pantriSend && pantriSend.key === sendKey ? pantriSend.status : null
-  const sendSkipped = pantriSend && pantriSend.key === sendKey ? pantriSend.skipped ?? 0 : 0
-  const skippedText = sendSkipped > 0 ? `${sendSkipped} ${sendSkipped === 1 ? 'line was' : 'lines were'} skipped because Pantri could not take ${sendSkipped === 1 ? 'it' : 'them'} (no amount or no name).` : ''
-
-  const sendToPantri = async () => {
-    const key = sendKey
-    setPantriSend({ key, status: 'sending' })
-    let status: PantriSend['status']
-    let skipped = 0
-    try {
-      const r = await sendWeekToPantri({ repos, link: pantriLink }, { weekStart, days: model.shopDays, today, now: nowMs() })
-      if (r.status === 'not_installed') setPantriInstalled(false)
-      status = r.status
-      skipped = r.skipped
-    } catch {
-      status = 'rejected'
-    }
-    setPantriSend({ key, status, skipped })
-  }
 
   const newUndo = (label: string, run: () => Promise<void>) => setUndo({ token: Date.now(), label, run })
 
@@ -170,18 +127,9 @@ export function WeekScreen() {
     })
   }
 
-  const shareList = async () => {
-    const proj = await shoppingForDays(repos, weekStart, model.shopDays, today)
-    const message = listToText(proj)
-    if (!message) return
-    // Android: the chooser without Recpy in it (its own share filter would list it); elsewhere the stock sheet
-    if (SharedText.shareWithoutSelf(message, shareTitle(weekStart))) return
-    await Share.share({ message, title: shareTitle(weekStart) })
-  }
-
   const slab =
     model.shopDays.length > 0 ? (
-      <Slab label="To your shopping list" figure={{ value: shopSlabText(model.shopDays, shopLines) }} steps={[44, 28]} onPress={shareList} />
+      <Slab label="Open shopping list" figure={{ value: shopSlabText(model.shopDays, shopLines) }} steps={[44, 28]} onPress={() => router.push(routes.list(weekStart, model.shopDays))} />
     ) : undefined
   const footer = undo ? (
     <View>
@@ -230,27 +178,6 @@ export function WeekScreen() {
         {model.emptyDays.length > 0 && (recipeCount ?? 0) >= 3 ? (
           <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
             <Pill label="Fill the empty days" onPress={() => void fill()} />
-          </View>
-        ) : null}
-
-        {pantriInstalled && model.shopDays.length > 0 && shopLines > 0 ? (
-          <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
-            <Pill
-              label={sendNow === 'sending' ? 'Sending…' : sendNow === 'sent' ? (sendSkipped > 0 ? `Sent to Pantri, ${sendSkipped} skipped` : 'Sent to Pantri') : 'Send to Pantri'}
-              onPress={sendNow === 'sending' || sendNow === 'sent' ? undefined : () => void sendToPantri()}
-            />
-            {sendNow === 'sent' && sendSkipped > 0 ? (
-              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>{skippedText}</Body>
-            ) : null}
-            {sendNow === 'empty' && sendSkipped > 0 ? (
-              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Nothing was sent: {skippedText}</Body>
-            ) : null}
-            {sendNow === 'rejected' ? (
-              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Pantri did not take the list. Open Pantri once, then try again.</Body>
-            ) : null}
-            {sendNow === 'too-many' ? (
-              <Body size="secondary" tone="ink2" style={{ marginTop: 8 }}>Too many items to send at once (over 200).</Body>
-            ) : null}
           </View>
         ) : null}
 

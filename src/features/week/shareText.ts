@@ -9,10 +9,13 @@
 import { singularize } from '../../lib/item'
 import type { ShoppingLine, ShoppingProjection } from '../../plan/shopping'
 
+/** What a line of text needs from a shopping line (a saved list row has these too). */
+export type TextLine = Pick<ShoppingLine, 'name' | 'quantity' | 'unit' | 'display' | 'optional'>
+
 const NEVER_PLURAL = /(?:s|ss|us|is|ch|sh|x|z)$/i
 
 /** "2 onion" reads wrong: a bare count above 1 gets a plural name when the name looks singular. */
-function nameFor(line: ShoppingLine): string {
+function nameFor(line: TextLine): string {
   const name = line.name.trim().toLowerCase()
   const bareCount = line.unit === null && line.quantity !== null && line.quantity > 1
   if (!bareCount) return name
@@ -23,7 +26,7 @@ function nameFor(line: ShoppingLine): string {
   return [...words.slice(0, -1), plural].join(' ')
 }
 
-export function lineText(line: ShoppingLine): string {
+export function lineText(line: TextLine): string {
   const amount = line.display.trim()
   const text = amount ? `${amount} ${nameFor(line)}` : nameFor(line)
   return line.optional ? `${text} (optional)` : text
